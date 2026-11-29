@@ -2,6 +2,7 @@
 
 | Version | Date | What changed |
 |---|---|---|
+| 1.23.0 | 29 Nov 2026 | Smart Finance: new "Outstanding (Tally)" tab — shows the full party list posted automatically from Tally by the accounts agent |
 | 1.22.7 | 28 Nov 2026 | Accounts → Sales: the 🚚 L.R. number is now black (bold) on a light-green chip instead of green text, so it's readable on a white background |
 | 1.22.6 | 28 Nov 2026 | Accounts → Sales: the 🚚 L.R. copy now shows even when the L.R. was filed under the party but never matched to a despatched job (e.g. Sanatan). The Sales invoice now looks up the L.R. copy from the L.R. folder (fin_migration) by L.R. number, else by party, as a fallback to the order/job link — so an attached L.R. is viewable from the bill |
 | 1.22.5 | 28 Nov 2026 | Migration: the 🎓 Teach button now shows on Sales, Purchases and Other documents too (earlier it was only reliably there for L.R.). It appears on every file in those folders — "Teach" before it's posted, "Change" after — so any pending document (e.g. Sanatan, a contact document) can be taught. Banking is unchanged (bank statements are read by columns, not taught) |

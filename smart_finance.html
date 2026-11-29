@@ -96,6 +96,12 @@ td input,td select{padding:4px 6px;font-size:12px;width:100%;min-width:110px;}td
   </div>
   <div class="tw"><table id="tOpen"></table></div>
 </div>
+
+<div class="view" id="v_agent">
+  <div class="row"><div><label>Search party</label><input id="qAgent" oninput="renderAgentList()"></div><span class="sp"></span><button class="btn" onclick="renderAgent()">↻ Reload from Tally feed</button></div>
+  <div id="agentBody"></div>
+  <div class="dim">This list is sent automatically from Tally on the accounts PC by the accounts agent. It is read-only here.</div>
+</div>
 </div>
 
 <div class="ov" id="ov" onclick="if(event.target===this)this.classList.remove('open')"><div class="dlg" id="dlg"></div></div>
@@ -112,7 +118,7 @@ const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 function toast(t){const e=document.getElementById('toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',3000);}
 const KIND={receipt:'Received from customer',payment:'Paid to supplier',expense:'Expense',income:'Other income',transfer:'Own transfer / cash drawn'};
-const TABS=[['over','Overview'],['recv','To receive'],['pay','To pay'],['bank','Bank & Unposted'],['exp','Expenses'],['open','Opening balances']];
+const TABS=[['over','Overview'],['recv','To receive'],['pay','To pay'],['bank','Bank & Unposted'],['exp','Expenses'],['open','Opening balances'],['agent','Outstanding (Tally)']];
 let tab='over',P=null;
 
 function clientNames(){const s=new Set(Object.keys(get('ordersheet_client_contacts',{})));(get('ordersheet_parties',[])||[]).forEach(n=>s.add(n));get(K.fin,[]).forEach(e=>{if(e.kind==='sale'&&e.party)s.add(e.party);});get(K.open,[]).forEach(o=>{if(o.side==='recv'&&!o.off)s.add(o.party);});return [...s].filter(Boolean);}
@@ -127,9 +133,27 @@ function render(){
   document.getElementById('tabs').innerHTML=TABS.map(([k,n])=>`<button class="tab ${k===tab?'on':''}" onclick="show('${k}')">${n}${k==='bank'&&P.pending?`<span class="n">${P.pending}</span>`:''}</button>`).join('');
   TABS.forEach(([k])=>document.getElementById('v_'+k).classList.toggle('on',k===tab));
   document.getElementById('dlAll').innerHTML=[...new Set([...clientNames(),...vendorNames()])].sort().map(n=>`<option value="${esc(n)}">`).join('');
-  ({over:renderOver,recv:()=>renderSide('recv'),pay:()=>renderSide('pay'),bank:()=>{renderPending();renderPosted();},exp:renderExp,open:renderOpen})[tab]();
+  ({over:renderOver,recv:()=>renderSide('recv'),pay:()=>renderSide('pay'),bank:()=>{renderPending();renderPosted();},exp:renderExp,open:renderOpen,agent:renderAgent})[tab]();
 }
 window.sentireRefresh=function(){const a=document.activeElement;if(a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName))return;render();};
+
+/* Outstanding (Tally) — read-only list posted by the accounts agent (kv 'accounts_outstanding') */
+let _agentData=null;
+async function renderAgent(){
+  const el=document.getElementById('agentBody');el.innerHTML='<div class="dim">Loading…</div>';
+  try{const r=await A.client.from('kv_store').select('value').eq('key','accounts_outstanding').maybeSingle();_agentData=(r&&r.data&&r.data.value)||{rows:[]};}
+  catch(e){el.innerHTML='<div class="dim">Could not load: '+esc(e.message||e)+'</div>';return;}
+  renderAgentList();
+}
+function renderAgentList(){
+  const el=document.getElementById('agentBody'),d=_agentData||{rows:[]};
+  if(!d.rows||!d.rows.length){el.innerHTML='<div class="dim">Nothing posted yet. Run the accounts agent on the accounts PC.</div>';return;}
+  const q=(document.getElementById('qAgent').value||'').toLowerCase();
+  const rows=d.rows.filter(x=>!q||String(x.party).toLowerCase().includes(q));
+  const head='<tr><th>Party</th><th style="text-align:right">Balance (from Tally)</th></tr>';
+  const body=rows.map(x=>`<tr><td>${esc(x.party)}</td><td style="text-align:right">${esc(x.balance)}</td></tr>`).join('');
+  el.innerHTML=`<div class="dim" style="margin:4px 0 8px">From Tally · updated ${esc(d.updated||'')} · ${esc(d.count)} parties · showing ${rows.length}</div><div class="tw"><table>${head}${body}</table></div>`;
+}
 
 function renderOver(){
   const c=P.cur,card=(v,l,s,cls)=>`<div class="card"><span>${l}</span><b class="${cls||''}">${v}</b>${s?`<small>${s}</small>`:''}</div>`;
