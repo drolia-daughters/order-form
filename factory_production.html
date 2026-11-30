@@ -233,7 +233,7 @@ function billDetails(no){const j=getJob(no);if(!j||!ST.canBill())return;const o=
 // ─── 1.25.0: BOX STICKER — 2 stickers on one A4. TO = bill address (or a saved delivery address); FROM = Sentire Technologies, Vadodara.
 // Printing the sticker from Packing = goods ready to move outward → job moves to Ready.
 const DELIV_K='ordersheet_delivery_addrs';   // {PARTY:[{city,address,phone}]}  (synced to every panel)
-function billAddr(party){const c=ST.client(party)||{};return {name:party,city:c.location||'',address:c.address||'',pincode:c.pincode||'',phone:c.phone||'',bill:true};}
+function billAddr(party){const c=ST.client(party)||{};return {name:party,city:c.location||'',address:(c.address1!=null?[c.address1,c.address2].filter(Boolean).join('\n'):(c.address||'')),pincode:c.pincode||'',phone:c.phone||'',bill:true};}
 function stickerChoices(party){const l=(ST.get(DELIV_K,{})[party]||[]).map(a=>Object.assign({name:party},a));return [billAddr(party)].concat(l);}
 async function sticker(no){const j=getJob(no);if(!j)return;const party=j.party||(orderOf(j)||{}).partyName||'';
   if(!document.getElementById('stkCss')){const st=document.createElement('style');st.id='stkCss';st.textContent='.st-act .stk-go{display:none}.stk-pick{display:block;width:100%;text-align:left;margin:6px 0;padding:10px 12px;border-radius:8px;border:1px solid rgba(34,197,94,.35);background:rgba(34,197,94,.08);color:inherit;font-size:13px;cursor:pointer}.stk-pick{display:flex!important;gap:10px;align-items:center;justify-content:space-between;cursor:default!important}.stk-btns{display:flex;gap:6px;flex-shrink:0}.stk-btns button{padding:7px 12px;border-radius:7px;font-weight:600;cursor:pointer;border:1px solid #3b82f6;background:rgba(59,130,246,.12);color:#93c5fd}.stk-btns .stk-p{border-color:#22c55e;background:#22c55e;color:#fff}.stk-pick small{opacity:.65;display:block;margin-top:2px}';document.head.appendChild(st);}
@@ -268,7 +268,7 @@ async function sticker(no){const j=getJob(no);if(!j)return;const party=j.party||
   mutate(no,x=>{x.stickerAt=new Date().toISOString();x.deliveryTo=(a.name||party)+(a.city?', '+a.city:'');if(x.stage==='Packing'){x.stage='Ready';hist(x,'Ready','🏷️ Sticker printed ('+x.deliveryTo+') → Ready — goods ready to move outward');}else hist(x,x.stage,'🏷️ Sticker printed ('+x.deliveryTo+')');});
   toast('🏷️ Sticker sent to printer'+(j.stage==='Packing'?' · job → Ready':''));refreshAll();}
 function stickerHtml(j,a,withItems){const co=ST.company();const X=v=>ST.esc(v||'');
-  const from=[co.address,[co.city,co.state].filter(Boolean).join(', ')+(co.pincode?' - '+co.pincode:'')].filter(Boolean).map(X).join('<br>');
+  const from=[co.address1!=null?[co.address1,co.address2].filter(Boolean).join(', '):co.address,[co.city,co.state].filter(Boolean).join(', ')+(co.pincode?' - '+co.pincode:'')].filter(Boolean).map(X).join('<br>');
   const its=withItems?itemsOf(j).map(x=>[x.type,x.wire].filter(Boolean).join(', ')).filter(Boolean):[];
   const st=(ST.client(a.bill?a.name:(j.party||a.name))||{}).stateCode;const STN={'24':'GUJARAT','27':'MAHARASHTRA','08':'RAJASTHAN','23':'MADHYA PRADESH','09':'UTTAR PRADESH','07':'DELHI','06':'HARYANA','03':'PUNJAB','29':'KARNATAKA','33':'TAMIL NADU','36':'TELANGANA','37':'ANDHRA PRADESH','32':'KERALA','19':'WEST BENGAL','10':'BIHAR','21':'ODISHA','22':'CHHATTISGARH','20':'JHARKHAND','30':'GOA'};
   const cityLine=[a.city&&!String(a.address||'').toUpperCase().includes(String(a.city).toUpperCase())?a.city:'',a.bill&&STN[st]&&!String(a.address||'').toUpperCase().includes(STN[st])?STN[st]:''].filter(Boolean).join(', ');
@@ -373,7 +373,7 @@ function saveBill(b,no){if(!b.no)return 'Enter the invoice number.';if(b.items.s
   mutate(no,x=>{x.billNo=b.no;x.billDate=b.date;x.billTotal=b.total;if(b.transport.boxes)x.boxes=b.transport.boxes;if(b.transport.weight)x.weight=b.transport.weight;if(b.transport.name)x.transporter=b.transport.name;hist(x,x.stage,'Bill '+b.no+' saved ('+ST.inr(b.total)+')');});
   if(b.orderNo)ST.updateOrder(b.orderNo,o=>{o.billNo=b.no;o.billDate=b.date;o.billTotal=b.total;});
   // Remember buyer details in the client master
-  const cc=ST.get(ST.K.clients,{});const cl=cc[b.buyer.name]=cc[b.buyer.name]||{};['gstin','address','pincode','stateCode'].forEach(f=>{if(b.buyer[f])cl[f]=b.buyer[f];});ST.set(ST.K.clients,cc);
+  const cc=ST.get(ST.K.clients,{});const cl=cc[b.buyer.name]=cc[b.buyer.name]||{};['gstin','address','pincode','stateCode'].forEach(f=>{if(b.buyer[f])cl[f]=b.buyer[f];});if(b.buyer.address&&cl.address1!=null&&b.buyer.address!==[cl.address1,cl.address2].filter(Boolean).join(', ')){cl.address1=b.buyer.address;cl.address2='';}ST.set(ST.K.clients,cc);
   if(b.transport.name&&b.transport.id){const tc=ST.get(ST.K.trContacts,{});(tc[b.transport.name]=tc[b.transport.name]||{}).transporterId=b.transport.id;ST.set(ST.K.trContacts,tc);}
   // Sales entry in Accounts (pending until paid)
   const fin=ST.get(ST.K.fin,[]);let e=fin.find(x=>x.source==='bill'&&(x.ref===b.no||x.ref===prevNo));

@@ -2,6 +2,7 @@
 
 | Version | Date | What changed |
 |---|---|---|
+| 1.26.5 | 30 Nov 2026 | Masters: address now has two lines (Address line 1 + Address line 2) for Clients, Vendors, Company address and Pickup address. Old addresses show in line 1. Bills keep the full address; the box sticker prints the two lines separately |
 | 1.26.4 | 30 Nov 2026 | Box sticker: client phone no longer printed; complete address (address, city, state, PIN). New ☑ "As per order" tick box — when ticked, the order's items (e.g. ALC, ORANGE 16) print in bold on the top right; unticked = no item details |
 | 1.26.3 | 30 Nov 2026 | Box sticker: every address in the sticker window now has its own 👁 View and 🖨️ Print buttons — Print prints straight away, View opens the A4 preview (2 stickers) |
 | 1.26.2 | 30 Nov 2026 | PIN code and phone are now COMPULSORY: Masters → Clients will not save without a 6-digit PIN and a phone; sticker Edit address has a PIN code box (compulsory) and phone (empty = client's default phone). If a chosen address has no PIN/phone it asks for them and saves them. PIN and phone print big on the sticker |

@@ -107,7 +107,7 @@ function renderClients(){const q=(document.getElementById('cSrch').value||'').to
 async function editClient(name){const isNew=!name;const c=isNew?{}:ST.client(name);
   const f=(id,label,val,ph,type)=>`<label>${label}</label><input id="${id}" ${type?'type="'+type+'"':''} value="${E(val||'')}" placeholder="${E(ph||'')}">`;
   const r=await ST.modal({title:isNew?'Add client':'Edit '+name,sub:isNew?'':'You can rename it here \u2014 all its orders update too.',
-    html:f('c_n','Client name',name,'Company name')+f('c_l','Location / City',c.location,'Rajkot')+f('c_p','Phone / WhatsApp number <span style="color:#ef4444">*</span>',c.phone,'98xxxxxxxx')+f('c_e','Email',c.email,'')+f('c_g','GSTIN',c.gstin,'24ABCDE1234F1Z5')+f('c_a','Address (for bill)',c.address,'')+f('c_pin','Pincode <span style="color:#ef4444">*</span> (transporter will not book without it)',c.pincode,'390001')+f('c_sc','State code',c.stateCode,'24 = Gujarat (auto from GSTIN)')+
+    html:f('c_n','Client name',name,'Company name')+f('c_l','Location / City',c.location,'Rajkot')+f('c_p','Phone / WhatsApp number <span style="color:#ef4444">*</span>',c.phone,'98xxxxxxxx')+f('c_e','Email',c.email,'')+f('c_g','GSTIN',c.gstin,'24ABCDE1234F1Z5')+f('c_a','Address line 1 (for bill)',c.address1!=null?c.address1:c.address,'Plot / building, street')+f('c_a2','Address line 2',c.address2,'Area, landmark')+f('c_pin','Pincode <span style="color:#ef4444">*</span> (transporter will not book without it)',c.pincode,'390001')+f('c_sc','State code',c.stateCode,'24 = Gujarat (auto from GSTIN)')+
       `<label>Payment mode</label><select id="c_pm"><option value="">—</option>${['Advance','COD','Credit'].map(m=>`<option ${c.paymentMode===m?'selected':''}>${m}</option>`).join('')}</select>`+f('c_cd','Credit days',c.creditDays,'30','number')+
       (isNew?'':`<label style="display:flex;gap:8px;align-items:center;text-transform:none;font-family:inherit;font-size:13px;color:#e8ecf4;margin-top:12px;"><input type="checkbox" id="c_apply" style="width:auto;"> Also apply payment mode & credit days to this client's unpaid orders</label>`),
     buttons:[{label:'Cancel',value:null},{label:'✓ Save',cls:'pri',onClick:(ov,err)=>{const q=id=>(ov.querySelector('#'+id)||{}).value?.trim()||'';const n=q('c_n');if(!n){err.textContent='Enter the client name.';return false;}
@@ -116,11 +116,11 @@ async function editClient(name){const isNew=!name;const c=isNew?{}:ST.client(nam
       if(q('c_pm')==='Credit'&&!(+q('c_cd')>0)){err.textContent='Enter credit days for a credit client.';return false;}
       if(!/^\d{6}$/.test(q('c_pin'))){err.textContent='Pincode is compulsory — 6 digits (transporter will not book without it).';return false;}
       if(q('c_p').replace(/\D/g,'').length<10){err.textContent='Phone number is compulsory (needed on the L.R. copy).';return false;}
-      return {n:n.toUpperCase(),old:name||'',l:q('c_l'),p:q('c_p'),e:q('c_e'),g,a:q('c_a'),pin:q('c_pin'),sc:q('c_sc')||(g?g.slice(0,2):''),pm:q('c_pm'),cd:q('c_cd'),apply:!!(ov.querySelector('#c_apply')||{}).checked};}}]});
+      return {n:n.toUpperCase(),old:name||'',l:q('c_l'),p:q('c_p'),e:q('c_e'),g,a:q('c_a'),a2:q('c_a2'),pin:q('c_pin'),sc:q('c_sc')||(g?g.slice(0,2):''),pm:q('c_pm'),cd:q('c_cd'),apply:!!(ov.querySelector('#c_apply')||{}).checked};}}]});
   if(!r)return;const cc=ST.get(K.clients,{});
   if(r.old&&r.old!==r.n){if(cc[r.old]){cc[r.n]=cc[r.old];delete cc[r.old];}const pl0=ST.get(K.partyLocs,{});if(pl0[r.old]){pl0[r.n]=pl0[r.old];delete pl0[r.old];ST.set(K.partyLocs,pl0);}const ps0=ST.get(K.parties,[]);const pix=ps0.indexOf(r.old);if(pix>=0){ps0[pix]=r.n;ST.set(K.parties,ps0);}const db0=ST.orders();db0.forEach(o=>{if(o.partyName===r.old)o.partyName=r.n;});ST.set(K.orders,db0);}
   const x=cc[r.n]=cc[r.n]||{};
-  Object.assign(x,{location:r.l,phone:r.p,email:r.e,gstin:r.g,address:r.a,pincode:r.pin,stateCode:r.sc,paymentMode:r.pm,creditDays:r.pm==='Credit'?r.cd:''});ST.set(K.clients,cc);
+  Object.assign(x,{location:r.l,phone:r.p,email:r.e,gstin:r.g,address1:r.a,address2:r.a2,address:[r.a,r.a2].filter(Boolean).join(', '),pincode:r.pin,stateCode:r.sc,paymentMode:r.pm,creditDays:r.pm==='Credit'?r.cd:''});ST.set(K.clients,cc);
   const pl=ST.get(K.partyLocs,{});if(r.l)pl[r.n]=r.l;ST.set(K.partyLocs,pl);const ps=ST.get(K.parties,[]);if(!ps.includes(r.n)){ps.push(r.n);ST.set(K.parties,ps);}
   if(r.apply){const db=ST.orders();let n=0;db.forEach(o=>{if(o.partyName===r.n&&!o.paymentDone&&o.status!=='cancelled'){o.paymentMode=r.pm;o.creditDays=r.pm==='Credit'?r.cd:'';n++;}});ST.set(K.orders,db);toast('✓ Saved · '+n+' unpaid order(s) updated');}else toast('✓ Client saved');
   renderClients();}
@@ -159,13 +159,13 @@ async function delAppr(id){const list=ST.approvers();const a=list.find(x=>x.id==
   if(!await needAdmin())return;if(!confirm('Remove '+a.name+' from approvers?'))return;ST.set(K.approvers,list.filter(x=>x.id!==id));toast('✓ Removed');renderAppr();}
 
 /* ═════ COMPANY ═════ */
-const CO_FIELDS=[['name','Company name'],['gstin','GSTIN'],['phone','Phone (shown to transporter)'],['address','Address (for bill)','full'],['city','City'],['state','State'],['stateCode','State code (24 = Gujarat)'],['pincode','Pincode'],['email','Email'],
-  ['pickupAddress','Pickup address (sent to transporter)','full'],['hsn','Default HSN code for load cells'],['gst','Default GST %'],['invoicePrefix','Invoice number prefix'],['cutoff','Pickup WhatsApp cut-off time'],['bankDetails','Bank details (printed on bill)','full']];
-function renderCompany(){const c=ST.company();document.getElementById('coForm').innerHTML=CO_FIELDS.map(([k,l,w])=>`<div class="fg ${w||''}"><label>${l}</label><input id="co_${k}" ${k==='cutoff'?'type="time"':k==='gst'?'type="number" step="0.01"':''} value="${E(c[k]==null?'':c[k])}"></div>`).join('')+
+const CO_FIELDS=[['name','Company name'],['gstin','GSTIN'],['phone','Phone (shown to transporter)'],['address1','Address line 1 (for bill)','full'],['address2','Address line 2','full'],['city','City'],['state','State'],['stateCode','State code (24 = Gujarat)'],['pincode','Pincode'],['email','Email'],
+  ['pickup1','Pickup address line 1 (sent to transporter)','full'],['pickup2','Pickup address line 2','full'],['hsn','Default HSN code for load cells'],['gst','Default GST %'],['invoicePrefix','Invoice number prefix'],['cutoff','Pickup WhatsApp cut-off time'],['bankDetails','Bank details (printed on bill)','full']];
+function renderCompany(){const c=ST.company();if(c.address1==null)c.address1=c.address||'';if(c.pickup1==null)c.pickup1=c.pickupAddress||'';document.getElementById('coForm').innerHTML=CO_FIELDS.map(([k,l,w])=>`<div class="fg ${w||''}"><label>${l}</label><input id="co_${k}" ${k==='cutoff'?'type="time"':k==='gst'?'type="number" step="0.01"':''} value="${E(c[k]==null?'':c[k])}"></div>`).join('')+
   '<div class="full hint">HSN and GST % fill each new bill automatically (you can still change them on the bill). Invoice numbers continue from the last bill with the same prefix.</div>';}
 function saveCompany(){const c=ST.get(K.company,{});CO_FIELDS.forEach(([k])=>{const v=document.getElementById('co_'+k).value.trim();c[k]=k==='gst'?(v===''?18:+v):(k==='gstin'?v.toUpperCase():v);});
   if(c.gstin&&!/^\d{2}[A-Z0-9]{13}$/.test(c.gstin)){alert('GSTIN should be 15 characters (e.g. 24ABCDE1234F1Z5).');return;}if(c.gstin&&!c.stateCode)c.stateCode=c.gstin.slice(0,2);
-  ST.set(K.company,c);toast('✓ Company details saved');}
+  c.address=[c.address1,c.address2].filter(Boolean).join(', ');c.pickupAddress=[c.pickup1,c.pickup2].filter(Boolean).join(', ');ST.set(K.company,c);toast('✓ Company details saved');}
 
 /* ═════ HOLIDAYS ═════ */
 const DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
@@ -199,12 +199,12 @@ function renderVendors(){const q=(document.getElementById('vSrch').value||'').to
   document.getElementById('vBody').innerHTML=rows.join('')||'<tr><td colspan="8" style="color:var(--text-muted);padding:20px;">No vendors yet — they are added automatically when you migrate purchase bills, or click “+ Add vendor”.</td></tr>';}
 async function editVendor(name){const isNew=!name;const vv=ST.get(K.vendors,{});const c=isNew?{}:(vv[name]||{});
   const f=(id,label,val,ph)=>`<label>${label}</label><input id="${id}" value="${E(val||'')}" placeholder="${E(ph||'')}">`;
-  const r=await ST.modal({title:isNew?'Add vendor':'Edit '+name,html:f('v_n','Vendor name',name,'Supplier company')+f('v_l','Location / City',c.location,'')+f('v_p','Phone',c.phone,'')+f('v_e','Email',c.email,'')+f('v_g','GSTIN',c.gstin,'')+f('v_a','Address',c.address,'')+f('v_pin','Pincode',c.pincode,'')+f('v_sc','State code',c.stateCode,'auto from GSTIN'),
+  const r=await ST.modal({title:isNew?'Add vendor':'Edit '+name,html:f('v_n','Vendor name',name,'Supplier company')+f('v_l','Location / City',c.location,'')+f('v_p','Phone',c.phone,'')+f('v_e','Email',c.email,'')+f('v_g','GSTIN',c.gstin,'')+f('v_a','Address line 1',c.address1!=null?c.address1:c.address,'Plot / building, street')+f('v_a2','Address line 2',c.address2,'Area, landmark')+f('v_pin','Pincode',c.pincode,'')+f('v_sc','State code',c.stateCode,'auto from GSTIN'),
     buttons:[{label:'Cancel',value:null},{label:'✓ Save',cls:'pri',onClick:(ov,err)=>{const q=id=>(ov.querySelector('#'+id)||{}).value?.trim()||'';const n=isNew?q('v_n'):name;if(!n){err.textContent='Enter the vendor name.';return false;}
       if(isNew&&vendorNames().some(x=>x.toLowerCase()===n.toLowerCase())){err.textContent='This vendor already exists.';return false;}
       const g=q('v_g').toUpperCase();if(g&&!/^\d{2}[A-Z0-9]{13}$/.test(g)){err.textContent='GSTIN should be 15 characters.';return false;}
-      return {n:n.toUpperCase(),l:q('v_l'),p:q('v_p'),e:q('v_e'),g,a:q('v_a'),pin:q('v_pin'),sc:q('v_sc')||(g?g.slice(0,2):'')};}}]});
-  if(!r)return;const x=vv[r.n]=vv[r.n]||{};Object.assign(x,{location:r.l,phone:r.p,email:r.e,gstin:r.g,address:r.a,pincode:r.pin,stateCode:r.sc});ST.set(K.vendors,vv);toast('✓ Vendor saved');renderVendors();}
+      return {n:n.toUpperCase(),l:q('v_l'),p:q('v_p'),e:q('v_e'),g,a:q('v_a'),a2:q('v_a2'),pin:q('v_pin'),sc:q('v_sc')||(g?g.slice(0,2):'')};}}]});
+  if(!r)return;const x=vv[r.n]=vv[r.n]||{};Object.assign(x,{location:r.l,phone:r.p,email:r.e,gstin:r.g,address1:r.a,address2:r.a2,address:[r.a,r.a2].filter(Boolean).join(', '),pincode:r.pin,stateCode:r.sc});ST.set(K.vendors,vv);toast('✓ Vendor saved');renderVendors();}
 
 /* ═════ LOAD CELL Loadcell S/N SEARCH · WIRES (1.4.0) ═════ */
 function openDetailTR(){if(window.parent!==window)window.parent.postMessage({sentireNav:'test_reports.html'},'*');else location.href='test_reports.html';}
