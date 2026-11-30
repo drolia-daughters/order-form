@@ -2,6 +2,7 @@
 
 | Version | Date | What changed |
 |---|---|---|
+| 1.24.3 | 30 Nov 2026 | C&F now always shows the TOTAL (5% of SP / pc × qty) on each line, with the C&F GRAND TOTAL below — Order Sheet, order list, View Order and ACS bill details |
 | 1.24.2 | 30 Nov 2026 | C&F now shows on OLD orders too (e.g. HARIOM) — worked out automatically as 5% of SP / pc wherever an SP is entered |
 | 1.24.1 | 30 Nov 2026 | C&F 5% now applies ONLY to no-warranty (SP) sales, which go through the agent — it is 5% of the SP; normal warranty items get no C&F |
 | 1.24.0 | 30 Nov 2026 | Order Sheet: new "C&F / pc" column beside SP / pc — fills itself at 5% of the price (editable). C&F is NOT billed: it is collected in cash and paid in cash to the Vadodara C&F person. Shown (locked 🔒, rate-viewers only) in the order list, View Order and the Bill details for ACS, with the cash total |
