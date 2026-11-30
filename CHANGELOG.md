@@ -2,6 +2,7 @@
 
 | Version | Date | What changed |
 |---|---|---|
+| 1.27.0 | 30 Nov 2026 | Main Page: new 🔎 Ask Cohort box (Admins only) — type a question, it opens Cohort → Ask with the answer. Cohort: accurate DESPATCH answers — any question with despatch/dispatch/despatched counts ONLY orders whose status is Despatched (pending, production, awaiting, cancelled excluded), ONLY the asked type's lines (e.g. DLC), filters by despatch date for periods, shows the line-by-line records, says what was not counted, and warns about missing/future despatch dates or order-sheet vs production mismatches |
 | 1.26.8 | 30 Nov 2026 | Box sticker: new "Total boxes going" box. With As per order ticked, the order boxes print with item details and any extra boxes (e.g. hardware) print without item details on their own page; all numbered Box x of total |
 | 1.26.7 | 30 Nov 2026 | Box sticker "As per order": top-right label now exactly as the order sheet in the owner's format TYPE-WIRE (e.g. ALC-ORANGE-16MTR, DLC-ARMOURED-16MTR); old example text removed. Each item starts on its own page, 2 stickers per A4 |
 | 1.26.6 | 30 Nov 2026 | Box sticker "As per order": now ONE sticker per box, item taken exactly from the order sheet (type · capacity · wire) on the top right with pcs in that box and "Box x of y". 1 load cell per box; AS / DS = 2 pcs per box. 2 stickers per A4 page |

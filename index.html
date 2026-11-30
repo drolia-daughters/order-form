@@ -140,6 +140,7 @@ button{font-family:inherit;}
       <section class="view" id="v-home">
         <div class="home">
           <div class="hello"><h2 id="greet">Welcome</h2><p id="today"></p></div>
+          <div id="askCohort" style="display:none;margin:12px 0 4px;padding:12px 14px;border-radius:12px;border:1px solid rgba(139,92,246,.45);background:rgba(139,92,246,.10);"><div style="font-weight:700;margin-bottom:8px;">🔎 Ask Cohort <span style="font-size:11px;opacity:.6;font-weight:400">— Admins only · e.g. “despatched DLC this month”</span></div><div style="display:flex;gap:8px;"><input id="askCohortQ" placeholder="Ask a question about your data…" autocomplete="off" style="flex:1;padding:10px 12px;border-radius:8px;border:1px solid #333;background:rgba(0,0,0,.25);color:inherit;font-size:14px;" onkeydown="if(event.key==='Enter')askCohort()"><button class="q" style="margin:0;background:#8b5cf6;border-color:#8b5cf6;color:#fff;font-weight:700;" onclick="askCohort()">Ask</button></div></div>
 
           <div class="sec-title">Today at a glance</div>
           <div class="kpis" id="kpis"></div>
@@ -154,7 +155,7 @@ button{font-family:inherit;}
             <button class="q" onclick="go('inventory')">Check stock</button>
             <button class="q" onclick="go('accounts')">+ Income / expense</button>
             <button class="q" onclick="go('reminders')">+ Reminder</button>
-            <button class="q" onclick="go('cohort')">Ask my data</button>
+            <button class="q" onclick="go('cohort')" data-admin="1">Ask my data</button>
             <button class="q" onclick="go('masters')">Masters</button>
           </div>
 
@@ -196,6 +197,10 @@ const ADMIN_KEYS=['calculator','cohort'];
 const ACC_KEYS=['accounts','migration'];   // 1.18.6: Purchase & GRN is opened from Accounts & Reports only
 const HIDDEN_KEYS=['tests','purchase'];   // Detail Test Report: opened from Masters, not listed in the menus   // the Accounts section: Accounts & Reports, Purchase & GRN
 const IS_ADMIN=!window.SentireAuth||!SentireAuth.enabled||SentireAuth.isSecurityAdmin();
+/* 1.27.0: Ask Cohort box on the Main Page — Admins only. Opens Cohort → Ask with the question answered. */
+if(IS_ADMIN){const _ac=document.getElementById('askCohort');if(_ac)_ac.style.display='block';}
+if(!IS_ADMIN)document.querySelectorAll('[data-admin]').forEach(b=>b.remove());
+function askCohort(){if(!IS_ADMIN)return;const q=(document.getElementById('askCohortQ').value||'').trim();try{sessionStorage.setItem('cohort_ask',q||' ');}catch(e){}document.getElementById('askCohortQ').value='';go('cohort');setTimeout(()=>{const f=document.querySelector('#v-cohort iframe');try{if(f&&f.contentWindow&&f.contentWindow.pickAsk)f.contentWindow.pickAsk();}catch(e){}},400);}
 if(!IS_ADMIN)ADMIN_KEYS.forEach(k=>{const _i=APPS.findIndex(a=>a.key===k);if(_i>=0)APPS.splice(_i,1);});
 const HOME={key:'home',name:'Main Page',short:'Main',ic:'⌂',c:'#3b82f6'};
 const byKey=k=>k==='home'?HOME:APPS.find(a=>a.key===k);

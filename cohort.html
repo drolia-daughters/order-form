@@ -297,6 +297,9 @@ function ask(text){const q=(text||document.getElementById('q').value).trim();if(
   if(r.rows&&r.rows.length)div.querySelector('[data-csv]').onclick=e=>{e.preventDefault();csv(r.rows,'answer');};
   const box=document.getElementById('answers');box.insertBefore(div,box.firstChild);while(box.children.length>15)box.removeChild(box.lastChild);}
 document.getElementById('q').addEventListener('keydown',e=>{if(e.key==='Enter')ask();});
+/* 1.27.0: question sent from the Main Page Ask Cohort box */
+function pickAsk(){let q=null;try{q=sessionStorage.getItem('cohort_ask');sessionStorage.removeItem('cohort_ask');}catch(e){}if(q==null)return;const b=document.querySelector('#tabs .tab-btn[data-v="ask"]');if(b)b.click();const t=q.trim();if(t)setTimeout(()=>ask(t),150);else document.getElementById('q').focus();}
+setTimeout(pickAsk,300);window.addEventListener('focus',pickAsk);document.addEventListener('visibilitychange',()=>{if(!document.hidden)pickAsk();});
 
 function answer(q){const P=CE.pool();const ql=q.toLowerCase();const has=(...w)=>w.some(x=>ql.includes(x));
   const party=findParty(q,[...new Set(P.orders.map(o=>o.partyName).concat(P.fin.map(f=>f.party)).filter(Boolean))]);const types=findTypes(q);const per=findPeriod(q);
@@ -305,6 +308,27 @@ function answer(q){const P=CE.pool();const ql=q.toLowerCase();const has=(...w)=>
   const howMany=has('how many','number of','count'),howMuch=has('how much','amount','value','worth','₹','rupee'),who=/\b(who|which customer|which party|whom)\b/.test(ql),when=/\bwhen\b/.test(ql);
   const inc=P.fin.filter(e=>e.type==='income'),exp=P.fin.filter(e=>e.type==='expense');const sum=(a,f)=>a.reduce((s,x)=>s+num(f(x)),0);
   const M12=CE.model('m12');
+
+  // ── DESPATCH (1.27.0) — exact answer for research: only orders actually DESPATCHED (status = Despatched), only the asked item type(s), line by line ──
+  if(/\b(despatch|dispatch)(ed|es)?\b|\bdelivered\b|\bsent out\b/.test(ql)&&!has('how long','cycle','despatch time','dispatch time','lead time','on time','on-time','late','overdue','unpaid','outstanding')){
+    const DESP=P.orders.filter(o=>o.status==='completed');                       // cancelled are already out of P.orders; pending / in production / awaiting are NOT despatched
+    /* despatch date: the order's despatch date if it is not in the future, else the day it was marked Despatched */
+    const dd=o=>{const d=(o.dod||'').slice(0,10),c=(o.completedAt||'').slice(0,10);return d&&d<=ST.today()?d:(c||d);};
+    const sel=DESP.filter(o=>(!party||o.partyName===party)&&(!per||(dd(o)&&CE.inR(dd(o),per.from,per.to))));
+    const L=[];sel.forEach(o=>ST.items(o).forEach(i=>{const t=String(i.type||'').trim();if(types.length&&!types.some(x=>x.toUpperCase()===t.toUpperCase()))return;L.push({o,i});}));
+    const pcs=L.reduce((s2,x)=>s2+num(x.i.qty),0);const ords=new Set(L.map(x=>x.o.orderNo));
+    const rows=L.sort((x,y)=>dd(y.o).localeCompare(dd(x.o))).map(x=>({Customer:x.o.partyName,Order:x.o.orderNo,'Despatched on':dd(x.o)?ST.fmtDate(dd(x.o)):'—',Type:x.i.type||'',Qty:num(x.i.qty),Capacity:x.i.capacity||'',Wire:x.i.wire||'',Bill:x.o.billNo||'',LR:x.o.lrNumber||''}));
+    const byType={};L.forEach(x=>{const t=x.i.type||'—';byType[t]=(byType[t]||0)+num(x.i.qty);});
+    const notYet=P.orders.filter(o=>o.status!=='completed'&&(!party||o.partyName===party)).reduce((s2,o)=>s2+ST.items(o).filter(i=>!types.length||types.some(x=>x.toUpperCase()===String(i.type||'').trim().toUpperCase())).reduce((a2,i)=>a2+num(i.qty),0),0);
+    const warn=[];const fut=sel.filter(o=>(o.dod||'').slice(0,10)>ST.today());if(fut.length)warn.push('⚠ '+fut.map(o=>E(o.orderNo)+' has despatch date '+ST.fmtDate(o.dod.slice(0,10))+' (future) — the day it was marked Despatched ('+ST.fmtDate((o.completedAt||'').slice(0,10))+') is used. Please correct the date.').join('<br>⚠ '));
+    const part=P.orders.filter(o=>o.status!=='completed'&&(!party||o.partyName===party)).map(o=>{const j=(P.jobs||[]).find(x=>x.orderRef===o.orderNo)||{};const t=[o.orderRemarks,o.productionRemarks,j.remarks].filter(Boolean).join(' · ');return /despatch|dispatch|sent/i.test(t)&&!/dispatch date|despatch date/i.test(t)?{o,t}:null;}).filter(Boolean);
+    if(part.length)warn.push('⚠ Part despatch written in remarks but the order is not marked Despatched — NOT counted: '+part.map(x=>E(x.o.orderNo)+' '+E(x.o.partyName)+' (“'+E(x.t)+'”)').join(', ')+'. To count it, split the order or mark it.');
+    const noD=sel.filter(o=>!dd(o));if(noD.length)warn.push('⚠ '+noD.length+' despatched order(s) have no despatch date'+(per?' and are left out of this period':'')+': '+noD.map(o=>E(o.orderNo)).join(', ')+'.');
+    const mism=(P.jobs||[]).filter(j=>j.stage==='Dispatched'&&j.orderRef&&!DESP.some(o=>o.orderNo===j.orderRef)&&P.orders.some(o=>o.orderNo===j.orderRef));if(mism.length)warn.push('⚠ Production shows '+mism.map(j=>E(j.orderRef)).join(', ')+' as Despatched but the order sheet does not — not counted.');
+    const tTxt=types.length?' '+types.join('/'):'';
+    const a2=L.length?`<b>${pcs} pcs${tTxt}</b> despatched${perTxt}${forTxt} — in <b>${ords.size}</b> order${ords.size!==1?'s':''}.`+(Object.keys(byType).length>1?'<br>By type: '+Object.entries(byType).map(([k,v])=>'<b>'+E(k)+'</b> '+v+' pcs').join(' · '):'')+`<br><span style="opacity:.7;font-size:12px">Not counted: ${notYet} pcs${tTxt} still pending / in production (not despatched).</span>`
+      :`No${tTxt} despatched${perTxt}${forTxt}.`+(notYet?` <span style="opacity:.7">(${notYet} pcs${tTxt} are still pending / in production.)</span>`:'');
+    return {a:a2+(warn.length?'<div style="margin-top:6px;color:#f59e0b;font-size:12px">'+warn.join('<br>')+'</div>':''),rows,how:'Order sheet — only orders with status DESPATCHED'+(types.length?', only '+types.join('/')+' lines':'')+(per?', despatch date in '+per.label:'')+(party?', customer '+party:'')+'. Pending, in-production, awaiting and cancelled orders are excluded.'};}
 
   // Payments
   if(has('overdue','outstanding','unpaid','not paid','pending payment','payment due','receivable','owe','dues','to collect','collect')){
