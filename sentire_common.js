@@ -44,7 +44,9 @@ ST.noWarr=x=>!!x&&(parseFloat(x.sp)>0||x.noWarranty===true);
 ST.price=x=>{const sp=parseFloat(x&&x.sp);return sp>0?sp:(parseFloat(x&&x.rate)||0);};
 /* C&F (commission & forwarding) = 5% of the SP per pc — ONLY on no-warranty (SP) sales, which go through the agent. NEVER billed — collected in cash from the client, paid in cash to the Vadodara C&F person. Kept out of ST.price and every bill total. */
 ST.CF_PCT=5;
-ST.cfTotal=o=>(ST.items(o)||[]).reduce((s,x)=>s+(parseFloat(x.sp)>0?(parseFloat(x.qty)||0)*(parseFloat(x.cf)||0):0),0);
+/* C&F per pc: the figure typed by hand if any, otherwise 5% of SP / pc worked out on the spot (so old orders show it too). 0 when there is no SP. */
+ST.cf=x=>{const sp=parseFloat(x&&x.sp)||0;if(!(sp>0))return 0;const c=parseFloat(x.cf);return c>0?c:Math.round(sp*ST.CF_PCT)/100;};
+ST.cfTotal=o=>(ST.items(o)||[]).reduce((s,x)=>s+(parseFloat(x.qty)||0)*ST.cf(x),0);
 ST.itemsSummary=items=>{const uniq=a=>[...new Set(a.map(x=>String(x||'').trim()).filter(Boolean))];
   const total=items.reduce((s,i)=>s+(parseFloat(i.qty)||0),0);
   return {loadcellType:uniq(items.map(i=>i.type)).join(', '),quantity:total?String(total):'',capacity:uniq(items.map(i=>i.capacity)).join(' / '),wire:uniq(items.map(i=>i.wire)).join(' / '),
