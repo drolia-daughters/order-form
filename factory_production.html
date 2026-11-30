@@ -229,6 +229,43 @@ function billDetails(no){const j=getJob(no);if(!j||!ST.canBill())return;const o=
       (m==='Advance'?D('Advance received',ac.adv?ST.inr(ac.adv):'₹0 — none recorded')+D('Advance % of order value',ac.total?ac.pct+'%  (minimum '+ST.ADV_MIN+'%)':'')+D('Balance to collect (before tax)',ac.total?ST.inr(Math.max(0,ac.total-ac.adv)):'')+D('Advance rule',ac.noPrice?'cannot check — price not entered':(ac.ok?'✓ '+ST.ADV_MIN+'% or more received':'✖ below '+ST.ADV_MIN+'%'+(j.laserOverride?' — laser approved by Admin '+j.laserOverride.by:''))):'')+
       D('Payment status',pi.action==='paid'?'Paid'+(o.paidDate?' on '+ST.fmtDate(String(o.paidDate).slice(0,10)):''):(m==='Advance'?(ac.adv?'Part received':'Not received'):'Not paid yet'))+D('Bill no / total',o.billNo?(o.billNo+(o.billTotal?' · '+ST.inr(o.billTotal):'')):'');})()+'</div>',
     buttons:[{label:'Close',value:null}]}).catch(()=>{});}
+
+// ─── 1.25.0: BOX STICKER — 2 stickers on one A4. TO = bill address (or a saved delivery address); FROM = Sentire Technologies, Vadodara.
+// Printing the sticker from Packing = goods ready to move outward → job moves to Ready.
+const DELIV_K='ordersheet_delivery_addrs';   // {PARTY:[{city,address,phone}]}  (synced to every panel)
+function billAddr(party){const c=ST.client(party)||{};return {name:party,city:c.location||'',address:[c.address,c.pincode].filter(Boolean).join(' - '),phone:c.phone||'',bill:true};}
+function stickerChoices(party){const l=(ST.get(DELIV_K,{})[party]||[]).map(a=>Object.assign({name:party},a));return [billAddr(party)].concat(l);}
+async function sticker(no){const j=getJob(no);if(!j)return;const party=j.party||(orderOf(j)||{}).partyName||'';
+  if(!document.getElementById('stkCss')){const st=document.createElement('style');st.id='stkCss';st.textContent='.st-act .stk-go{display:none}.stk-pick{display:block;width:100%;text-align:left;margin:6px 0;padding:10px 12px;border-radius:8px;border:1px solid rgba(34,197,94,.35);background:rgba(34,197,94,.08);color:inherit;font-size:13px;cursor:pointer}.stk-pick:hover{background:rgba(34,197,94,.2)}.stk-pick small{opacity:.65;display:block;margin-top:2px}';document.head.appendChild(st);}
+  const ch=stickerChoices(party);window._stkPick=null;
+  const r=await ST.modal({title:'🏷️ Box sticker — '+E(no),sub:'Click the address to print. 2 stickers come on one A4 page.',
+    html:ch.map((a,i)=>`<button type="button" class="stk-pick" onclick="window._stkPick=${i};this.closest('.st-md').querySelector('.stk-go').click()"><b>${E(a.name)}${a.city?', '+E(a.city):''}</b>${a.bill?' <span style="color:#22c55e">· bill address</span>':''}<small>${E(a.address||'— no address in Masters → Clients —')}</small></button>`).join(''),
+    buttons:[{label:'Cancel',value:null},{label:'✏️ Edit address',value:'edit'},{label:'go',cls:'stk-go',onClick:()=>({pick:window._stkPick})}]});
+  if(!r)return;let a;
+  if(r==='edit'){const b=billAddr(party);
+    const e=await ST.modal({title:'✏️ Delivery address — '+E(party),sub:'For goods going to a site / different address (e.g. RAM ENGINEERS, JALGAON).',
+      html:`<label>Name on sticker</label><input id="dx_n" value="${E(party)}"><label>City / location</label><input id="dx_c" placeholder="JALGAON"><label>Full delivery address</label><textarea id="dx_a" rows="3" style="width:100%">${E(b.address)}</textarea><label>Phone</label><input id="dx_p" value="${E(b.phone)}">`,
+      buttons:[{label:'Cancel',value:null},{label:'Print without saving',value:'once',onClick:(ov,err)=>rd(ov,err,'once')},{label:'💾 Save location & print',cls:'pri',onClick:(ov,err)=>rd(ov,err,'save')}]});
+    function rd(ov,err,how){const v=id=>ov.querySelector(id).value.trim();const c=v('#dx_c').toUpperCase(),ad=v('#dx_a');if(!c){err.textContent='Enter the city / location.';return false;}if(!ad){err.textContent='Enter the delivery address.';return false;}return {how,name:v('#dx_n').toUpperCase()||party,city:c,address:ad,phone:v('#dx_p')};}
+    if(!e)return;a=e;
+    if(e.how==='save'){const all=ST.get(DELIV_K,{});const l=all[party]=all[party]||[];const ex=l.find(x=>x.city===e.city);if(ex)Object.assign(ex,{address:e.address,phone:e.phone,name:e.name});else l.push({city:e.city,address:e.address,phone:e.phone,name:e.name});ST.set(DELIV_K,all);toast('✓ Location '+e.city+' saved for '+party);}
+  } else a=ch[r.pick];
+  if(!a)return;printSticker(j,a);
+  mutate(no,x=>{x.stickerAt=new Date().toISOString();x.deliveryTo=(a.name||party)+(a.city?', '+a.city:'');if(x.stage==='Packing'){x.stage='Ready';hist(x,'Ready','🏷️ Sticker printed ('+x.deliveryTo+') → Ready — goods ready to move outward');}else hist(x,x.stage,'🏷️ Sticker printed ('+x.deliveryTo+')');});
+  toast('🏷️ Sticker sent to printer'+(j.stage==='Packing'?' · job → Ready':''));refreshAll();}
+function printSticker(j,a){const co=ST.company();const X=v=>ST.esc(v||'');
+  const from=[co.address,[co.city,co.state].filter(Boolean).join(', ')+(co.pincode?' - '+co.pincode:'')].filter(Boolean).map(X).join('<br>');
+  const one=`<div class="stk"><div class="lbl">TO,</div><div class="to">${X(a.name)}</div><div class="addr">${X(a.address).replace(/\n/g,'<br>')}${a.city&&!String(a.address||'').toUpperCase().includes(String(a.city).toUpperCase())?'<br><b>'+X(a.city)+'</b>':''}</div>${a.phone?'<div class="ph">📞 '+X(a.phone)+'</div>':''}
+   <div class="ref">Order ${X(j.orderRef||j.jobNo)}${j.boxes?' · Boxes: '+X(j.boxes):''}</div>
+   <div class="from"><div class="lbl">FROM,</div><b>${X(co.name||'Sentire Technologies')}</b><br>${from}${co.phone?'<br>📞 '+X(co.phone):''}</div></div>`;
+  const html=`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Sticker ${X(j.jobNo)}</title><style>@page{size:A4;margin:8mm}body{margin:0;font-family:Arial,sans-serif;color:#000}
+   .stk{height:136mm;box-sizing:border-box;border:2px dashed #000;padding:10mm 12mm;margin-bottom:6mm;display:flex;flex-direction:column}
+   .lbl{font-size:13pt;font-weight:bold}.to{font-size:28pt;font-weight:bold;margin:2mm 0 3mm}.addr{font-size:17pt;line-height:1.35}.ph{font-size:16pt;margin-top:3mm}
+   .ref{font-size:11pt;margin-top:4mm;color:#333}.from{margin-top:auto;border-top:1px solid #000;padding-top:3mm;font-size:12pt;line-height:1.35}</style></head><body>${one}${one}</body></html>`;
+  const f=document.createElement('iframe');f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(f);
+  const d=f.contentWindow.document;d.open();d.write(html);d.close();
+  setTimeout(()=>{f.contentWindow.focus();f.contentWindow.print();setTimeout(()=>f.remove(),60000);},300);}
+
 // Packing: enter boxes + weight, then approval
 async function packDetails(no){const j=getJob(no);if(!j||j.stage!=='Ready')return; /* 1.16.3: boxes & weight are entered in Ready (not in Packing) */
   const r=await ST.modal({title:'📦 Packing — '+no,sub:j.party+' · '+ST.itemsShort(itemsOf(j)),html:`<label>No. of boxes</label><input id="pk_b" type="number" min="1" value="${E(j.boxes||'')}"><label>Approx. weight (kg)</label><input id="pk_w" type="number" min="0" step="0.1" value="${E(j.weight||'')}"><label>Packed by</label><input id="pk_by" value="${E(j.packedBy||'')}" placeholder="name">`,
@@ -418,7 +455,8 @@ function actions(j,compact){const no=E(j.jobNo);const a=j.approvals||{};let h=''
   else if(STAGE_IDX[j.stage]<=3)h+=B('','advance','→ Next','Move to '+STAGES[STAGE_IDX[j.stage]+1]);
   if(j.stage==='Laser')h+=a.laser?B('','laserDone','→ Next','Laser done – move to Packing'):B('apv','approveLaser','🔐 Laser approval','Admin / Sub Admin / Authorised approves laser');
   if(ST.canBill()&&(j.stage==='Laser'||j.stage==='Ready')&&j.orderRef)h+=B('bill','billDetails','💰 Bill details','Order details with rates — for Accounts');
-  if(j.stage==='Packing')h+=B('','packingToReady','→ Next','Packing done — move to Ready');
+  if(j.stage==='Packing')h+=B('wa','sticker','🏷️ Sticker','Print the box sticker (2 on one A4) — printing it moves the goods to Ready')+B('','packingToReady','→ Next','Packing done — move to Ready');
+  if(j.stage==='Ready'&&j.stickerAt)h+=B('ed','sticker','🏷️','Print the box sticker again');
   if(j.stage==='Ready'&&isSelfJ(j)){h+=B('','selfPickup','→ Next','Self pickup — goods collected, no L.R. needed (moves to Despatched)')+B('bill','openBill','🧾 Bill / E-way','Make the bill and e-way bill');}
   else if(j.stage==='Ready'){h+=j.packedAt?B('wa','sendPickup',j.pickupMsgAt?'📲 Pickup again':'📲 Pickup WhatsApp','WhatsApp the transporter with boxes and weight')+B('ed','packDetails','📦','Change boxes / weight'):B('','packDetails','📦 Boxes & weight','Enter number of boxes and weight — then send the pickup WhatsApp');
     h+=B('bill','openBill','🧾 Bill / E-way','Make the bill and e-way bill');
