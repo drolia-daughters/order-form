@@ -233,23 +233,30 @@ function billDetails(no){const j=getJob(no);if(!j||!ST.canBill())return;const o=
 // ─── 1.25.0: BOX STICKER — 2 stickers on one A4. TO = bill address (or a saved delivery address); FROM = Sentire Technologies, Vadodara.
 // Printing the sticker from Packing = goods ready to move outward → job moves to Ready.
 const DELIV_K='ordersheet_delivery_addrs';   // {PARTY:[{city,address,phone}]}  (synced to every panel)
-function billAddr(party){const c=ST.client(party)||{};return {name:party,city:c.location||'',address:[c.address,c.pincode].filter(Boolean).join(' - '),phone:c.phone||'',bill:true};}
+function billAddr(party){const c=ST.client(party)||{};return {name:party,city:c.location||'',address:c.address||'',pincode:c.pincode||'',phone:c.phone||'',bill:true};}
 function stickerChoices(party){const l=(ST.get(DELIV_K,{})[party]||[]).map(a=>Object.assign({name:party},a));return [billAddr(party)].concat(l);}
 async function sticker(no){const j=getJob(no);if(!j)return;const party=j.party||(orderOf(j)||{}).partyName||'';
   if(!document.getElementById('stkCss')){const st=document.createElement('style');st.id='stkCss';st.textContent='.st-act .stk-go{display:none}.stk-pick{display:block;width:100%;text-align:left;margin:6px 0;padding:10px 12px;border-radius:8px;border:1px solid rgba(34,197,94,.35);background:rgba(34,197,94,.08);color:inherit;font-size:13px;cursor:pointer}.stk-pick:hover{background:rgba(34,197,94,.2)}.stk-pick small{opacity:.65;display:block;margin-top:2px}';document.head.appendChild(st);}
   const ch=stickerChoices(party);window._stkPick=null;
   const r=await ST.modal({title:'🏷️ Box sticker — '+E(no),sub:'Click the address to print. 2 stickers come on one A4 page.',
-    html:ch.map((a,i)=>`<button type="button" class="stk-pick" onclick="window._stkPick=${i};this.closest('.st-md').querySelector('.stk-go').click()"><b>${E(a.name)}${a.city?', '+E(a.city):''}</b>${a.bill?' <span style="color:#22c55e">· bill address</span>':''}<small>${E(a.address||'— no address in Masters → Clients —')}</small></button>`).join(''),
+    html:ch.map((a,i)=>`<button type="button" class="stk-pick" onclick="window._stkPick=${i};this.closest('.st-md').querySelector('.stk-go').click()"><b>${E(a.name)}${a.city?', '+E(a.city):''}</b>${a.bill?' <span style="color:#22c55e">· bill address</span>':''}<small>${E(a.address||'— no address in Masters → Clients —')}${a.pincode?' · PIN '+E(a.pincode):' · <b style="color:#ef4444">PIN missing</b>'}${a.phone?' · 📞 '+E(a.phone):' · <b style="color:#ef4444">phone missing</b>'}</small></button>`).join(''),
     buttons:[{label:'Cancel',value:null},{label:'✏️ Edit address',value:'edit'},{label:'go',cls:'stk-go',onClick:()=>({pick:window._stkPick})}]});
   if(!r)return;let a;
   if(r==='edit'){const b=billAddr(party);
     const e=await ST.modal({title:'✏️ Delivery address — '+E(party),sub:'For goods going to a site / different address (e.g. RAM ENGINEERS, JALGAON).',
-      html:`<label>Name on sticker</label><input id="dx_n" value="${E(party)}"><label>City / location</label><input id="dx_c" placeholder="JALGAON"><label>Full delivery address</label><textarea id="dx_a" rows="3" style="width:100%">${E(b.address)}</textarea><label>Phone</label><input id="dx_p" value="${E(b.phone)}">`,
+      html:`<label>Name on sticker</label><input id="dx_n" value="${E(party)}"><label>City / location</label><input id="dx_c" placeholder="JALGAON"><label>Full delivery address</label><textarea id="dx_a" rows="3" style="width:100%">${E(b.address)}</textarea><label>PIN code <span style="color:#ef4444">*</span></label><input id="dx_pin" inputmode="numeric" maxlength="6" placeholder="425001"><label>Phone (leave empty = client's default ${E(b.phone||'— none in Masters —')})</label><input id="dx_p" placeholder="${E(b.phone||'')}">`,
       buttons:[{label:'Cancel',value:null},{label:'Print without saving',value:'once',onClick:(ov,err)=>rd(ov,err,'once')},{label:'💾 Save location & print',cls:'pri',onClick:(ov,err)=>rd(ov,err,'save')}]});
-    function rd(ov,err,how){const v=id=>ov.querySelector(id).value.trim();const c=v('#dx_c').toUpperCase(),ad=v('#dx_a');if(!c){err.textContent='Enter the city / location.';return false;}if(!ad){err.textContent='Enter the delivery address.';return false;}return {how,name:v('#dx_n').toUpperCase()||party,city:c,address:ad,phone:v('#dx_p')};}
+    function rd(ov,err,how){const v=id=>ov.querySelector(id).value.trim();const c=v('#dx_c').toUpperCase(),ad=v('#dx_a');if(!c){err.textContent='Enter the city / location.';return false;}if(!ad){err.textContent='Enter the delivery address.';return false;}const pin=v('#dx_pin');if(!/^\d{6}$/.test(pin)){err.textContent='PIN code is compulsory — 6 digits. Transporter will not book without it.';return false;}const ph=v('#dx_p')||b.phone;if(String(ph||'').replace(/\D/g,'').length<10){err.textContent='Phone number is compulsory (no default phone for this client in Masters).';return false;}return {how,name:v('#dx_n').toUpperCase()||party,city:c,address:ad,pincode:pin,phone:ph};}
     if(!e)return;a=e;
-    if(e.how==='save'){const all=ST.get(DELIV_K,{});const l=all[party]=all[party]||[];const ex=l.find(x=>x.city===e.city);if(ex)Object.assign(ex,{address:e.address,phone:e.phone,name:e.name});else l.push({city:e.city,address:e.address,phone:e.phone,name:e.name});ST.set(DELIV_K,all);toast('✓ Location '+e.city+' saved for '+party);}
-  } else a=ch[r.pick];
+    if(e.how==='save'){const all=ST.get(DELIV_K,{});const l=all[party]=all[party]||[];const ex=l.find(x=>x.city===e.city);if(ex)Object.assign(ex,{address:e.address,pincode:e.pincode,phone:e.phone,name:e.name});else l.push({city:e.city,address:e.address,pincode:e.pincode,phone:e.phone,name:e.name});ST.set(DELIV_K,all);toast('✓ Location '+e.city+' saved for '+party);}
+  } else a=Object.assign({},ch[r.pick]);
+  if(a&&(!/^\d{6}$/.test(a.pincode||'')||String(a.phone||'').replace(/\D/g,'').length<10)){const cl=ST.client(party)||{};if(!a.phone&&cl.phone)a.phone=cl.phone;
+    const m=await ST.modal({title:'📮 PIN code & phone needed — '+E(a.name),sub:'Transporter will not book without the PIN code, and the phone is needed on the L.R. copy.',html:`<label>PIN code <span style="color:#ef4444">*</span></label><input id="mx_pin" maxlength="6" inputmode="numeric" value="${E(a.pincode||'')}"><label>Phone <span style="color:#ef4444">*</span></label><input id="mx_p" value="${E(a.phone||'')}">`,
+      buttons:[{label:'Cancel',value:null},{label:'💾 Save & continue',cls:'pri',onClick:(ov,err)=>{const pin=ov.querySelector('#mx_pin').value.trim(),ph=ov.querySelector('#mx_p').value.trim();if(!/^\d{6}$/.test(pin)){err.textContent='Enter the 6-digit PIN code.';return false;}if(ph.replace(/\D/g,'').length<10){err.textContent='Enter the phone number.';return false;}return {pin,ph};}}]});
+    if(!m)return;a.pincode=m.pin;a.phone=m.ph;
+    if(a.bill){const cc=ST.clients();const x=cc[party]=cc[party]||{};x.pincode=m.pin;if(!x.phone)x.phone=m.ph;ST.set(ST.K.clients,cc);}
+    else{const all=ST.get(DELIV_K,{});const z=(all[party]||[]).find(q=>q.city===a.city);if(z){z.pincode=m.pin;z.phone=m.ph;ST.set(DELIV_K,all);}}
+    toast('✓ PIN code & phone saved');}
   if(!a)return;const html=stickerHtml(j,a);
   setTimeout(()=>{const fr=document.getElementById('stkPrev');if(fr){const d=fr.contentWindow.document;d.open();d.write(html);d.close();}},50);
   const pv=await ST.modal({title:'🏷️ Sticker — '+E(a.name)+(a.city?', '+E(a.city):''),sub:'A4 page · 2 stickers. Press 🖨️ Print to print'+(j.stage==='Packing'?' — printing moves the job to Ready.':'.'),wide:true,
@@ -260,12 +267,12 @@ async function sticker(no){const j=getJob(no);if(!j)return;const party=j.party||
   toast('🏷️ Sticker sent to printer'+(j.stage==='Packing'?' · job → Ready':''));refreshAll();}
 function stickerHtml(j,a){const co=ST.company();const X=v=>ST.esc(v||'');
   const from=[co.address,[co.city,co.state].filter(Boolean).join(', ')+(co.pincode?' - '+co.pincode:'')].filter(Boolean).map(X).join('<br>');
-  const one=`<div class="stk"><div class="lbl">TO,</div><div class="to">${X(a.name)}</div><div class="addr">${X(a.address).replace(/\n/g,'<br>')}${a.city&&!String(a.address||'').toUpperCase().includes(String(a.city).toUpperCase())?'<br><b>'+X(a.city)+'</b>':''}</div>${a.phone?'<div class="ph">📞 '+X(a.phone)+'</div>':''}
+  const one=`<div class="stk"><div class="lbl">TO,</div><div class="to">${X(a.name)}</div><div class="addr">${X(a.address).replace(/\n/g,'<br>')}${a.city&&!String(a.address||'').toUpperCase().includes(String(a.city).toUpperCase())?'<br><b>'+X(a.city)+'</b>':''}${a.pincode?'<div class="pin">PIN: '+X(a.pincode)+'</div>':''}</div>${a.phone?'<div class="ph">📞 '+X(a.phone)+'</div>':''}
    <div class="ref">Order ${X(j.orderRef||j.jobNo)}${j.boxes?' · Boxes: '+X(j.boxes):''}</div>
    <div class="from"><div class="lbl">FROM,</div><b>${X(co.name||'Sentire Technologies')}</b><br>${from}${co.phone?'<br>📞 '+X(co.phone):''}</div></div>`;
   const html=`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Sticker ${X(j.jobNo)}</title><style>@page{size:A4;margin:8mm}body{margin:0;font-family:Arial,sans-serif;color:#000}
    .stk{height:136mm;box-sizing:border-box;border:2px dashed #000;padding:10mm 12mm;margin-bottom:6mm;display:flex;flex-direction:column}
-   .lbl{font-size:13pt;font-weight:bold}.to{font-size:28pt;font-weight:bold;margin:2mm 0 3mm}.addr{font-size:17pt;line-height:1.35}.ph{font-size:16pt;margin-top:3mm}
+   .lbl{font-size:13pt;font-weight:bold}.to{font-size:28pt;font-weight:bold;margin:2mm 0 3mm}.addr{font-size:17pt;line-height:1.35}.ph{font-size:18pt;font-weight:bold;margin-top:3mm}.pin{font-size:22pt;font-weight:bold;margin-top:2mm}
    .ref{font-size:11pt;margin-top:4mm;color:#333}.from{margin-top:auto;border-top:1px solid #000;padding-top:3mm;font-size:12pt;line-height:1.35}</style></head><body>${one}${one}</body></html>`;
   return html;}
 function printHtml(html){
