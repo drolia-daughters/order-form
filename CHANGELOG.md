@@ -2,6 +2,7 @@
 
 | Version | Date | What changed |
 |---|---|---|
+| 1.28.0 | 30 Nov 2026 | Accounts → Sales now shows quantity: new Qty (pcs) column (with items), "Qty sold (pcs)" total and qty by item at the top. New bills keep their item qty; 🔢 Read qty from saved bills reads the qty from the bills already saved; bills linked to an order fall back to the order's qty |
 | 1.27.1 | 30 Nov 2026 | Mark as Paid (Orders list, Payments, Accounts Receivables) now opens a pop-up for the payment details — date, amount, Bank/Cash, reference. Save & mark paid also records it in Accounts → 💵 Receipts; Anyway continue marks paid without details |
 | 1.27.0 | 30 Nov 2026 | Main Page: new 🔎 Ask Cohort box (Admins only) — type a question, it opens Cohort → Ask with the answer. Cohort: accurate DESPATCH answers — any question with despatch/dispatch/despatched counts ONLY orders whose status is Despatched (pending, production, awaiting, cancelled excluded), ONLY the asked type's lines (e.g. DLC), filters by despatch date for periods, shows the line-by-line records, says what was not counted, and warns about missing/future despatch dates or order-sheet vs production mismatches |
 | 1.26.8 | 30 Nov 2026 | Box sticker: new "Total boxes going" box. With As per order ticked, the order boxes print with item details and any extra boxes (e.g. hardware) print without item details on their own page; all numbered Box x of total |

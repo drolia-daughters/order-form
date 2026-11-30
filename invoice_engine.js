@@ -187,7 +187,7 @@
       var parties = ST.get(PARTIES, []); if (parties.indexOf(name) < 0) { parties.push(name); ST.set(PARTIES, parties); }
       if (p.city) { var pl = ST.get(PLOCS, {}); if (!pl[name]) { pl[name] = p.city; ST.set(PLOCS, pl); } }
     }
-    all.push({ id: newId(), type: 'income', kind: 'sale', category: 'Sales', date: p.date, party: name || cleanName(p.party), invoiceNo: p.invoiceNo, ref: p.invoiceNo, gstin: p.gstin, address: p.address, pincode: p.pincode, stateCode: p.stateCode, taxable: p.taxable, cgst: p.cgst, sgst: p.sgst, igst: p.igst, gstType: p.gstType, gstPct: p.gstPct, total: p.total, amount: p.total, ewayBill: p.eway, orderNo: orderNo, status: 'Unpaid', mode: '', desc: 'Sales invoice', notes: 'From invoice ' + (p.invoiceNo || ''), pdfName: pdfName || '', source: 'migration' });
+    all.push({ id: newId(), type: 'income', kind: 'sale', category: 'Sales', date: p.date, party: name || cleanName(p.party), invoiceNo: p.invoiceNo, ref: p.invoiceNo, gstin: p.gstin, address: p.address, pincode: p.pincode, stateCode: p.stateCode, taxable: p.taxable, cgst: p.cgst, sgst: p.sgst, igst: p.igst, gstType: p.gstType, gstPct: p.gstPct, total: p.total, amount: p.total, ewayBill: p.eway, orderNo: orderNo, status: 'Unpaid', mode: '', desc: 'Sales invoice', notes: 'From invoice ' + (p.invoiceNo || ''), pdfName: pdfName || '', source: 'migration' , items: (p.items || []).slice(), qty: (p.items || []).reduce(function (a, it) { return a + (+it.qty || 0); }, 0)});
     ST.set(FK, all);
     try { E.addStockItems(p.items); } catch (e) {}
     var desp = false; if (m) { try { desp = E.despatchFromBill(m.orderNo, p); } catch (e) {} }
