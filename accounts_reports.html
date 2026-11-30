@@ -31,7 +31,7 @@ input,select,textarea{background:var(--surface);border:1px solid var(--border);b
 </head>
 <body>
 <div class="topbar"><div class="topbar-brand"><div class="icon">AR</div><h1>Accounts & Reports</h1><span>PHASE 5</span></div>
-<div class="tab-bar"><button class="tab-btn active" data-v="dash" onclick="showV('dash')">Dashboard</button><button class="tab-btn" data-v="sales" onclick="showV('sales')">🟢 Sales</button><button class="tab-btn" data-v="purchase" onclick="showV('purchase')">🔴 Purchase</button><button class="tab-btn" data-v="income" onclick="showV('income')">Income</button><button class="tab-btn" data-v="expense" onclick="showV('expense')">Expenses</button><button class="tab-btn" data-v="add" onclick="showV('add')">+ Add Entry</button><button class="tab-btn" data-v="report" onclick="showV('report')">Reports</button><button class="tab-btn" id="grnTab" onclick="openPurchase()">📦 Purchase &amp; GRN</button><button class="tab-btn" data-v="receivable" onclick="showV('receivable')">Receivables</button></div></div>
+<div class="tab-bar"><button class="tab-btn active" data-v="dash" onclick="showV('dash')">Dashboard</button><button class="tab-btn" data-v="sales" onclick="showV('sales')">🟢 Sales</button><button class="tab-btn" data-v="purchase" onclick="showV('purchase')">🔴 Purchase</button><button class="tab-btn" data-v="receipts" onclick="showV('receipts')">💵 Receipts</button><button class="tab-btn" data-v="income" onclick="showV('income')">Income</button><button class="tab-btn" data-v="expense" onclick="showV('expense')">Expenses</button><button class="tab-btn" data-v="add" onclick="showV('add')">+ Add Entry</button><button class="tab-btn" data-v="report" onclick="showV('report')">Reports</button><button class="tab-btn" id="grnTab" onclick="openPurchase()">📦 Purchase &amp; GRN</button><button class="tab-btn" data-v="receivable" onclick="showV('receivable')">Receivables</button></div></div>
 <div class="main">
 
 <!-- DASHBOARD -->
@@ -87,6 +87,25 @@ input,select,textarea{background:var(--surface);border:1px solid var(--border);b
 <p style="color:var(--text-dim);margin-bottom:16px;font-size:13px;">Track pending payments from clients.</p>
 <div class="table-wrap"><table><thead><tr><th>Date</th><th>Party</th><th>Invoice#</th><th>Amount (₹)</th><th>Status</th><th>Due Since</th><th>Action</th></tr></thead><tbody id="recBody"></tbody></table></div></div>
 
+<!-- RECEIPTS (1.26.0) -->
+<style>.tag-blue{background:rgba(59,130,246,.15);color:#60a5fa}.tag-orange{background:rgba(245,158,11,.15);color:#f59e0b}.tag-green{background:rgba(34,197,94,.15);color:#22c55e}#v_receipts .btn-sm{background:transparent;border:1px solid var(--border);color:var(--text);border-radius:6px;padding:3px 8px;cursor:pointer}</style>
+<div class="view" id="v_receipts"><h2 style="margin-bottom:6px;">💵 Receipts</h2>
+<p style="color:var(--text-dim);margin-bottom:12px;font-size:13px;">Money received from clients — Bank or Cash, with date. Part payments (installments) are fine: enter each one. Link it to the bill if you know it — when a bill is fully received it shows as Paid.</p>
+<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px;background:var(--surface,#151a23);padding:12px;border-radius:10px;">
+ <div><label style="font-size:11px;display:block">Date</label><input type="date" id="rc_date"></div>
+ <div><label style="font-size:11px;display:block">Client</label><input id="rc_party" list="rcParties" placeholder="Client name" oninput="rcBills()" style="min-width:220px;"><datalist id="rcParties"></datalist></div>
+ <div><label style="font-size:11px;display:block">Received in</label><select id="rc_mode"><option value="Bank">Bank</option><option value="Cash">Cash</option></select></div>
+ <div><label style="font-size:11px;display:block">Amount (₹)</label><input type="number" id="rc_amt" min="0" step="any" placeholder="0" style="width:130px;"></div>
+ <div><label style="font-size:11px;display:block">Against bill (optional)</label><select id="rc_bill" style="min-width:200px;"><option value="">— on account —</option></select></div>
+ <div><label style="font-size:11px;display:block">Note</label><input id="rc_note" placeholder="cheque no. / UTR / who gave cash" style="min-width:200px;"></div>
+ <button class="btn" style="background:var(--green-dim);color:var(--green);border-color:rgba(34,197,94,0.3);" onclick="saveReceipt()">💾 Save receipt</button>
+</div>
+<div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;"><input type="text" id="rcSrch" placeholder="Search client / bill / note..." oninput="renderReceipts()" style="max-width:250px;"><select id="rcFilt" onchange="renderReceipts()" style="max-width:140px;"><option value="">Bank + Cash</option><option value="Bank">Bank only</option><option value="Cash">Cash only</option></select></div>
+<div id="rcStats" style="margin-bottom:10px;"></div>
+<div class="table-wrap"><table><thead><tr><th>Client</th><th>Date</th><th>Received in</th><th>Amount (₹)</th><th>Against bill</th><th>Note</th><th>Entered by</th><th></th></tr></thead><tbody id="rcBody"></tbody></table></div>
+<h3 style="margin:18px 0 8px;font-size:15px;">Client balance (bills − receipts)</h3>
+<div class="table-wrap"><table><thead><tr><th>Client</th><th>Total billed</th><th>Received (Bank)</th><th>Received (Cash)</th><th>Balance due</th></tr></thead><tbody id="rcBal"></tbody></table></div></div>
+
 <!-- SALES -->
 <div class="view" id="v_sales"><h2 style="margin-bottom:6px;">🟢 Sales</h2>
 <p style="color:var(--text-dim);margin-bottom:12px;font-size:13px;">Sales invoices (your Tally bills), newest GST bill number first — the latest 10 are shown, older ones open with the button below the list. Each links to its order where the invoice number matches. Add bills in the 📥 Invoices tab.</p>
@@ -139,7 +158,7 @@ function openPurchase(){try{if(window.top!==window&&typeof window.top.go==='func
 (function(){const A=window.SentireAuth;if(!A||!A.enabled)return;A.ready.then(()=>{if(!A.can('purchase.html')){const b=document.getElementById('grnTab');if(b)b.remove();}});})();
 const g=k=>{try{return JSON.parse(localStorage.getItem(k))||[];}catch{return[];}};const s=(k,d)=>localStorage.setItem(k,JSON.stringify(d));
 function showV(v){document.querySelectorAll('.view').forEach(e=>e.classList.remove('active'));const _el=document.getElementById('v_'+v);if(_el)_el.classList.add('active');document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('active',b.dataset.v===v));
-if(v==='dash')renderDash();if(v==='income')renderIncome();if(v==='expense')renderExpenses();if(v==='sales')renderSales();if(v==='purchase')renderPurchase();if(v==='invoices')renderInbox();if(v==='receivable')renderReceivables();if(v==='add'){document.getElementById('ef_date').value=localToday();}}
+if(v==='dash')renderDash();if(v==='income')renderIncome();if(v==='expense')renderExpenses();if(v==='sales')renderSales();if(v==='purchase')renderPurchase();if(v==='invoices')renderInbox();if(v==='receivable')renderReceivables();if(v==='receipts')rcInit();if(v==='add'){document.getElementById('ef_date').value=localToday();}}
 function toast(m){const t=document.getElementById('toast');t.textContent=m||'✓ Saved';t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2500);}
 function setType(t){entryType=t;document.getElementById('ef_type').value=t;document.getElementById('typeInc').style.opacity=t==='income'?'1':'0.4';document.getElementById('typeExp').style.opacity=t==='expense'?'1':'0.4';document.getElementById('catGroup').style.display=t==='expense'?'flex':'none';}
 
@@ -382,6 +401,44 @@ function parseInvoice(text){
 }
 
 /* ---- Posting ---- */
+
+// ─── 1.26.0 RECEIPTS: money received from clients (Bank / Cash), installments allowed ───
+const RK='fin_receipts';
+const rcMe=()=>(window.SentireAuth&&SentireAuth.user&&(SentireAuth.user.name||SentireAuth.user.login_id))||'';
+const rcSales=()=>g(FK).filter(e=>e.kind==='sale');
+const rcRecvd=no=>g(RK).filter(r=>r.bill&&r.bill===no).reduce((t,r)=>t+(+r.amount||0),0);
+function rcInit(){document.getElementById('rc_date').value=document.getElementById('rc_date').value||localToday();
+  const ps=new Set((window.ST&&ST.parties?ST.parties():[]).concat(rcSales().map(e=>e.party)));ps.delete(window.ST&&ST.STOCK);
+  document.getElementById('rcParties').innerHTML=[...ps].filter(Boolean).sort().map(p=>'<option value="'+ST.esc(p)+'">').join('');rcBills();renderReceipts();}
+function rcBills(){const p=document.getElementById('rc_party').value.trim().toUpperCase();const sel=document.getElementById('rc_bill');
+  const bills=rcSales().filter(e=>(e.party||'').toUpperCase()===p).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  sel.innerHTML='<option value="">— on account —</option>'+bills.map(e=>{const no=e.invoiceNo||e.ref||'';const bal=(+e.total||+e.amount||0)-rcRecvd(no);return '<option value="'+ST.esc(no)+'">'+ST.esc(no)+' · '+ST.esc(e.date||'')+' · bal '+ST.inr(Math.max(0,bal))+'</option>';}).join('');}
+function saveReceipt(){const v=id=>document.getElementById(id).value.trim();
+  const party=v('rc_party').toUpperCase(),amt=parseFloat(v('rc_amt'))||0,date=v('rc_date');
+  if(!party)return alert('Enter the client name.');if(!(amt>0))return alert('Enter the amount received.');if(!date)return alert('Enter the date.');
+  const l=g(RK);l.push({id:_newId(),date,party,mode:v('rc_mode')||'Bank',amount:amt,bill:v('rc_bill'),note:v('rc_note'),by:rcMe(),at:new Date().toISOString()});s(RK,l);
+  rcSettle(v('rc_bill'));
+  ['rc_amt','rc_note'].forEach(id=>document.getElementById(id).value='');document.getElementById('rc_mode').value='Bank';
+  toast('✓ Receipt saved — '+ST.inr(amt)+' from '+party);rcBills();renderReceipts();}
+/* bill fully received → mark it Paid (and its order paid) */
+function rcSettle(no){if(!no)return;const en=g(FK);const e=en.find(x=>x.kind==='sale'&&(x.invoiceNo||x.ref)===no);if(!e)return;
+  const tot=+e.total||+e.amount||0;const got=rcRecvd(no);const paid=tot>0&&got>=tot-1;
+  if(paid&&e.status!=='Paid'){e.status='Paid';e.paidDate=localToday();s(FK,en);if(e.orderNo&&ST.markPaid)ST.markPaid(e.orderNo);}
+  else if(!paid&&e.status==='Paid'&&e.paidBy==='receipts'){e.status='Unpaid';s(FK,en);}
+  if(paid){e.paidBy='receipts';s(FK,en);}}
+function delReceipt(id){if(window.SentireAuth&&SentireAuth.canDelete&&!SentireAuth.canDelete())return alert('Only the Admin can delete a receipt.');
+  const l=g(RK);const r=l.find(x=>x.id===id);if(!r||!confirm('Delete receipt of '+ST.inr(r.amount)+' from '+r.party+' ('+r.date+')?'))return;
+  s(RK,l.filter(x=>x.id!==id));rcSettle(r.bill);renderReceipts();rcBills();toast('Receipt deleted');}
+function renderReceipts(){const q=(document.getElementById('rcSrch').value||'').toLowerCase(),f=document.getElementById('rcFilt').value;const E=ST.esc;
+  const all=g(RK);const rows=all.filter(r=>(!f||r.mode===f)&&(!q||(r.party+' '+(r.bill||'')+' '+(r.note||'')).toLowerCase().includes(q))).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  const sum=m=>rows.filter(r=>r.mode===m).reduce((t,r)=>t+(+r.amount||0),0);
+  document.getElementById('rcStats').innerHTML='<span class="tag tag-blue">🏦 Bank '+ST.inr(sum('Bank'))+'</span> <span class="tag tag-orange">💵 Cash '+ST.inr(sum('Cash'))+'</span> <span class="tag tag-green">Total '+ST.inr(sum('Bank')+sum('Cash'))+'</span> <span style="font-size:12px;color:var(--text-dim)">· '+rows.length+' receipt(s)</span>';
+  document.getElementById('rcBody').innerHTML=rows.map(r=>'<tr><td><strong>'+E(r.party)+'</strong></td><td>'+E(r.date)+'</td><td>'+(r.mode==='Cash'?'<span class="tag tag-orange">💵 Cash</span>':'<span class="tag tag-blue">🏦 Bank</span>')+'</td><td style="font-family:var(--mono)">'+ST.inr(r.amount)+'</td><td>'+(E(r.bill)||'<i style="opacity:.6">on account</i>')+'</td><td>'+E(r.note||'')+'</td><td style="font-size:11px;opacity:.7">'+E(r.by||'')+'</td><td><button class="btn-sm" onclick="delReceipt(\''+r.id+'\')" title="Delete (Admin only)">🗑</button></td></tr>').join('')||'<tr><td colspan="8" style="text-align:center;opacity:.6;padding:20px">No receipts yet — enter the first one above.</td></tr>';
+  const bal={};rcSales().forEach(e=>{const p=(e.party||'').toUpperCase();if(!p)return;(bal[p]=bal[p]||{b:0,bank:0,cash:0}).b+=(+e.total||+e.amount||0);});
+  all.forEach(r=>{const p=(r.party||'').toUpperCase();const x=bal[p]=bal[p]||{b:0,bank:0,cash:0};if(r.mode==='Cash')x.cash+=+r.amount||0;else x.bank+=+r.amount||0;});
+  const bl=Object.entries(bal).filter(([p,x])=>x.bank||x.cash).sort((a,b)=>(b[1].b-b[1].bank-b[1].cash)-(a[1].b-a[1].bank-a[1].cash));
+  document.getElementById('rcBal').innerHTML=bl.map(([p,x])=>{const d=x.b-x.bank-x.cash;return '<tr><td><strong>'+E(p)+'</strong></td><td>'+ST.inr(x.b)+'</td><td>'+ST.inr(x.bank)+'</td><td>'+ST.inr(x.cash)+'</td><td style="font-weight:700;color:'+(d>1?'var(--orange,#f59e0b)':'var(--green,#22c55e)')+'">'+(d>1?ST.inr(d):d<-1?'Advance '+ST.inr(-d):'✓ Clear')+'</td></tr>';}).join('')||'<tr><td colspan="5" style="text-align:center;opacity:.6;padding:14px">Balances show here once receipts are entered.</td></tr>';}
+
 function _newId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
 function postSale(p,pdfName){
   if(window.InvoiceEngine&&window.ST){const r=InvoiceEngine.postSale(p,pdfName);if(r.despatched)toast('📦 '+(p.invoiceNo||'')+' → order '+r.orderNo+' moved to Despatched');return r;}   // 1.7.0
