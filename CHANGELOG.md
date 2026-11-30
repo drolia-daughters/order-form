@@ -2,6 +2,7 @@
 
 | Version | Date | What changed |
 |---|---|---|
+| 1.26.6 | 30 Nov 2026 | Box sticker "As per order": now ONE sticker per box, item taken exactly from the order sheet (type · capacity · wire) on the top right with pcs in that box and "Box x of y". 1 load cell per box; AS / DS = 2 pcs per box. 2 stickers per A4 page |
 | 1.26.5 | 30 Nov 2026 | Masters: address now has two lines (Address line 1 + Address line 2) for Clients, Vendors, Company address and Pickup address. Old addresses show in line 1. Bills keep the full address; the box sticker prints the two lines separately |
 | 1.26.4 | 30 Nov 2026 | Box sticker: client phone no longer printed; complete address (address, city, state, PIN). New ☑ "As per order" tick box — when ticked, the order's items (e.g. ALC, ORANGE 16) print in bold on the top right; unticked = no item details |
 | 1.26.3 | 30 Nov 2026 | Box sticker: every address in the sticker window now has its own 👁 View and 🖨️ Print buttons — Print prints straight away, View opens the A4 preview (2 stickers) |
