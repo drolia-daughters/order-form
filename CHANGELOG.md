@@ -2,6 +2,7 @@
 
 | Version | Date | What changed |
 |---|---|---|
+| 1.24.1 | 30 Nov 2026 | C&F 5% now applies ONLY to no-warranty (SP) sales, which go through the agent — it is 5% of the SP; normal warranty items get no C&F |
 | 1.24.0 | 30 Nov 2026 | Order Sheet: new "C&F / pc" column beside SP / pc — fills itself at 5% of the price (editable). C&F is NOT billed: it is collected in cash and paid in cash to the Vadodara C&F person. Shown (locked 🔒, rate-viewers only) in the order list, View Order and the Bill details for ACS, with the cash total |
 | 1.23.0 | 29 Nov 2026 | Smart Finance: new "Outstanding (Tally)" tab — shows the full party list posted automatically from Tally by the accounts agent |
 | 1.22.7 | 28 Nov 2026 | Accounts → Sales: the 🚚 L.R. number is now black (bold) on a light-green chip instead of green text, so it's readable on a white background |
