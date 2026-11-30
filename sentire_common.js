@@ -320,6 +320,17 @@ ST.offerDespatch=async function(orderNo){const o=ST.findOrder(orderNo);if(!o)ret
   btns.push({label:'💬 Send WhatsApp',cls:'ok',onClick:()=>ST.sendDespatchWA(orderNo)?true:false});
   await ST.modal({title:'📦 Despatched — inform the customer',sub:phone?'WhatsApp to '+o.partyName+' ('+phone+')':'No WhatsApp number saved for '+o.partyName+' — add it in Masters → Clients.',html:`<div class="st-lines">${ST.esc(msg)}</div>`,buttons:btns});};
 // Payment received: mark the order paid and the linked bill entry in Accounts
+
+/* 1.27.1 — "Mark as paid" first asks for the payment details (saved as a Receipt in Accounts → 💵 Receipts).
+   Buttons: Cancel · Anyway continue (mark paid without details) · Save & mark paid. Returns false when cancelled. */
+ST.paidDialog=async function({party,bill,orderNo,amount}){const E=ST.esc;const td=ST.today();
+  const r=await ST.modal({title:'💰 Payment received — '+E(party||''),sub:(orderNo?'Order '+E(orderNo):'')+(bill?' · Bill '+E(bill):'')+' · fill the details, or press Anyway continue.',
+    html:`<label>Date received</label><input id="pd_d" type="date" value="${td}"><label>Amount received (₹)</label><input id="pd_a" type="number" min="0" step="any" value="${amount?E(Math.round(amount*100)/100):''}"><label>Received in</label><select id="pd_m"><option value="Bank">Bank</option><option value="Cash">Cash</option></select><label>Reference / note</label><input id="pd_n" placeholder="UTR / cheque no. / who gave cash">`,
+    buttons:[{label:'Cancel',value:null},{label:'Anyway continue',value:'skip'},{label:'💾 Save & mark paid',cls:'pri',onClick:(ov,err)=>{const v=id=>ov.querySelector(id).value.trim();const a=parseFloat(v('#pd_a'))||0;if(!v('#pd_d')){err.textContent='Enter the date.';return false;}if(!(a>0)){err.textContent='Enter the amount received.';return false;}return {date:v('#pd_d'),amount:a,mode:v('#pd_m')||'Bank',note:v('#pd_n')};}}]});
+  if(!r)return false;
+  if(r!=='skip'){const l=ST.get('fin_receipts',[]);const me=(window.SentireAuth&&SentireAuth.user&&(SentireAuth.user.name||SentireAuth.user.login_id))||'';
+    l.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),date:r.date,party:String(party||'').toUpperCase(),mode:r.mode,amount:r.amount,bill:bill||'',note:r.note+(orderNo?(r.note?' · ':'')+'Order '+orderNo:''),by:me,at:new Date().toISOString(),from:'mark-paid'});ST.set('fin_receipts',l);}
+  return true;};
 ST.markPaid=function(orderNo){const now=new Date().toISOString();const o=ST.updateOrder(orderNo,x=>{x.paymentDone=true;x.paidDate=now;});
   if(o&&o.billNo){const fin=ST.get(ST.K.fin,[]);let ch=false;fin.forEach(e=>{if(e.source==='bill'&&e.ref===o.billNo&&e.status!=='Paid'){e.status='Paid';ch=true;}});if(ch)ST.set(ST.K.fin,fin);}
   return o;};

@@ -170,7 +170,8 @@ function resetEF(){document.getElementById('entryForm').reset();editId=null;docu
 function editEntry(id){const entries=g(FK),e=entries.find(x=>x.id===id);if(!e)return;editId=id;setType(e.type);
 document.getElementById('ef_date').value=e.date;document.getElementById('ef_amount').value=e.amount;document.getElementById('ef_party').value=e.party;document.getElementById('ef_desc').value=e.desc||'';if(e.type==='expense')document.getElementById('ef_cat').value=e.category||'Misc';document.getElementById('ef_mode').value=e.mode||'Bank Transfer';document.getElementById('ef_ref').value=e.ref||'';document.getElementById('ef_status').value=e.status||'Paid';document.getElementById('ef_notes').value=e.notes||'';document.getElementById('efBtn').textContent='✓ Update';showV('add');}
 function delEntry(id){if(!confirm('Delete?'))return;s(FK,g(FK).filter(e=>e.id!==id));toast('✓ Deleted');renderIncome();renderExpenses();renderSales();renderPurchase();}
-function markPaid(id){const entries=g(FK),e=entries.find(x=>x.id===id);if(e){e.status='Paid';s(FK,entries);
+async function markPaid(id){{const e0=g(FK).find(x=>x.id===id);if(!e0)return;if(e0.type==='income'&&!(await ST.paidDialog({party:e0.party,bill:e0.invoiceNo||e0.ref||'',orderNo:e0.orderNo||'',amount:+e0.total||+e0.amount||0})))return;}
+  const entries=g(FK),e=entries.find(x=>x.id===id);if(e){e.status='Paid';s(FK,entries);
   // A bill made in Factory Production is linked to its order: mark the order paid too, so reminders stop
   if(e.source==='bill'&&e.orderNo){try{const db=JSON.parse(localStorage.getItem('ordersheet_master_db'))||[];const o=db.find(x=>x.orderNo===e.orderNo);if(o&&!o.paymentDone){o.paymentDone=true;o.paidDate=new Date().toISOString();localStorage.setItem('ordersheet_master_db',JSON.stringify(db));}}catch(err){}}
   toast('✓ Marked Paid');renderReceivables();renderDash();}}

@@ -637,7 +637,7 @@ function renderPay(){const f=document.getElementById('payFilter').value;const R=
     return `<tr><td><span class="order-num">${no}</span></td><td><strong>${E(o.partyName)}</strong></td><td>${E(o.billNo)||'—'}</td><td style="font-family:var(--mono);">${o.billTotal?ST.inr(o.billTotal):'—'}</td><td class="date-display">${ST.fmtDate(o.dod)||'—'}</td><td>${pi.days} d</td><td class="date-display">${ST.fmtDate(pi.due)||'—'}</td><td>${st}${o.escalatedAt?'<div class="mini-note" style="color:var(--red)">escalated</div>':''}</td><td><b>${pi.sent}</b>/${R.max}${remList?'<div class="mini-note">'+remList+'</div>':''}</td><td style="white-space:normal;max-width:220px;">${next}</td><td style="white-space:nowrap;">${act}</td></tr>`;}).join('');}
 function payRemind(no){if(ST.sendReminder(no)){showToast('success');renderDB();renderPay();}}
 function payEscalate(no){ST.escalate(no).then(()=>{renderDB();renderPay();});}
-function payPaid(no){if(!confirm('Mark payment for '+no+' as received?'))return;ST.markPaid(no);showToast('success');renderDB();renderPay();}
+async function payPaid(no){const o=ST.findOrder(no);if(!o)return;if(!(await ST.paidDialog({party:o.partyName,bill:o.billNo,orderNo:o.orderNo,amount:o.billTotal})))return;ST.markPaid(no);showToast('success');renderDB();renderPay();}
 document.addEventListener('st-changed',()=>{renderDB();});
 // Another user changed data: refresh the table and lists without touching what is being typed in the form.
 window.sentireRefresh=function(){
@@ -670,7 +670,7 @@ function printCurrentForm(){
 
 // ─── PAYMENT REMINDER (kept for old buttons / voice) ───
 function sendPaymentReminder(ri){const o=gdb()[ri];if(o&&ST.sendReminder(o.orderNo)){renderDB();showToast('success');}}
-function markPaid(ri){const o=gdb()[ri];if(!o)return;ST.markPaid(o.orderNo);renderDB();showToast('success');}
+async function markPaid(ri){const o=gdb()[ri];if(!o)return;if(!(await ST.paidDialog({party:o.partyName,bill:o.billNo,orderNo:o.orderNo,amount:o.billTotal})))return;ST.markPaid(o.orderNo);renderDB();showToast('success');}
 
 function exportCSV(){const db=gdb();if(!db.length)return alert('No data.');const h=['Order No','Date','Delivery Date','Status','DOD','Payment Mode','Credit Days','Party','Client Email','Client Phone','Location','Items','Loadcell','Qty','Capacity','Wire','Laser/Logo','Prod Remarks','Transporter','Tr Email','Tr Phone','LR No','Boxes','Weight (kg)','Bill No','Bill Total','Tracking','Remarks','Wiring','Packing','Testing','Reminders Sent','Escalated','Paid'];const k=['orderNo','date','deliveryDate','status','dod','paymentMode','creditDays','partyName','clientEmail','clientPhone','location','itemsText','loadcellType','quantity','capacity','wire','laserLogo','productionRemarks','transporterName','transporterEmail','transporterPhone','lrNumber','boxes','weight','billNo','billTotal','trackingLink','orderRemarks','wiringBy','packingBy','testingBy','reminders','escalatedAt','paymentDone'];let csv=h.join(',')+'\n';db.forEach(o=>{if(!o.itemsText)o.itemsText=ST.itemsSummary(ST.items(o)).itemsText;csv+=k.map(key=>{let val=o[key];if(key==='reminders')val=(val||[]).length;if(val===true)val='Yes';if(val==null||val===false)val='';return '"'+String(val).replace(/"/g,'""')+'"';}).join(',')+'\n';});const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='orders_'+new Date().toISOString().slice(0,10)+'.csv';a.click();}
 function showView(v){const tabs=document.querySelectorAll('.tab-btn');tabs.forEach(b=>b.classList.remove('active'));
