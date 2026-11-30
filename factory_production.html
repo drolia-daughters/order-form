@@ -250,10 +250,15 @@ async function sticker(no){const j=getJob(no);if(!j)return;const party=j.party||
     if(!e)return;a=e;
     if(e.how==='save'){const all=ST.get(DELIV_K,{});const l=all[party]=all[party]||[];const ex=l.find(x=>x.city===e.city);if(ex)Object.assign(ex,{address:e.address,phone:e.phone,name:e.name});else l.push({city:e.city,address:e.address,phone:e.phone,name:e.name});ST.set(DELIV_K,all);toast('✓ Location '+e.city+' saved for '+party);}
   } else a=ch[r.pick];
-  if(!a)return;printSticker(j,a);
+  if(!a)return;const html=stickerHtml(j,a);
+  setTimeout(()=>{const fr=document.getElementById('stkPrev');if(fr){const d=fr.contentWindow.document;d.open();d.write(html);d.close();}},50);
+  const pv=await ST.modal({title:'🏷️ Sticker — '+E(a.name)+(a.city?', '+E(a.city):''),sub:'A4 page · 2 stickers. Press 🖨️ Print to print'+(j.stage==='Packing'?' — printing moves the job to Ready.':'.'),wide:true,
+    html:'<iframe id="stkPrev" style="width:100%;height:70vh;border:1px solid #333;border-radius:8px;background:#fff"></iframe>',buttons:[{label:'Close',value:null},{label:'👁 View full page',value:'view'},{label:'🖨️ Print',cls:'pri',value:'print'}]});
+  if(pv==='view'){const w=window.open('','_blank');if(w){w.document.write(html);w.document.close();}return;}
+  if(pv!=='print')return;printHtml(html);
   mutate(no,x=>{x.stickerAt=new Date().toISOString();x.deliveryTo=(a.name||party)+(a.city?', '+a.city:'');if(x.stage==='Packing'){x.stage='Ready';hist(x,'Ready','🏷️ Sticker printed ('+x.deliveryTo+') → Ready — goods ready to move outward');}else hist(x,x.stage,'🏷️ Sticker printed ('+x.deliveryTo+')');});
   toast('🏷️ Sticker sent to printer'+(j.stage==='Packing'?' · job → Ready':''));refreshAll();}
-function printSticker(j,a){const co=ST.company();const X=v=>ST.esc(v||'');
+function stickerHtml(j,a){const co=ST.company();const X=v=>ST.esc(v||'');
   const from=[co.address,[co.city,co.state].filter(Boolean).join(', ')+(co.pincode?' - '+co.pincode:'')].filter(Boolean).map(X).join('<br>');
   const one=`<div class="stk"><div class="lbl">TO,</div><div class="to">${X(a.name)}</div><div class="addr">${X(a.address).replace(/\n/g,'<br>')}${a.city&&!String(a.address||'').toUpperCase().includes(String(a.city).toUpperCase())?'<br><b>'+X(a.city)+'</b>':''}</div>${a.phone?'<div class="ph">📞 '+X(a.phone)+'</div>':''}
    <div class="ref">Order ${X(j.orderRef||j.jobNo)}${j.boxes?' · Boxes: '+X(j.boxes):''}</div>
@@ -262,6 +267,8 @@ function printSticker(j,a){const co=ST.company();const X=v=>ST.esc(v||'');
    .stk{height:136mm;box-sizing:border-box;border:2px dashed #000;padding:10mm 12mm;margin-bottom:6mm;display:flex;flex-direction:column}
    .lbl{font-size:13pt;font-weight:bold}.to{font-size:28pt;font-weight:bold;margin:2mm 0 3mm}.addr{font-size:17pt;line-height:1.35}.ph{font-size:16pt;margin-top:3mm}
    .ref{font-size:11pt;margin-top:4mm;color:#333}.from{margin-top:auto;border-top:1px solid #000;padding-top:3mm;font-size:12pt;line-height:1.35}</style></head><body>${one}${one}</body></html>`;
+  return html;}
+function printHtml(html){
   const f=document.createElement('iframe');f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(f);
   const d=f.contentWindow.document;d.open();d.write(html);d.close();
   setTimeout(()=>{f.contentWindow.focus();f.contentWindow.print();setTimeout(()=>f.remove(),60000);},300);}
@@ -456,7 +463,7 @@ function actions(j,compact){const no=E(j.jobNo);const a=j.approvals||{};let h=''
   if(j.stage==='Laser')h+=a.laser?B('','laserDone','→ Next','Laser done – move to Packing'):B('apv','approveLaser','🔐 Laser approval','Admin / Sub Admin / Authorised approves laser');
   if(ST.canBill()&&(j.stage==='Laser'||j.stage==='Ready')&&j.orderRef)h+=B('bill','billDetails','💰 Bill details','Order details with rates — for Accounts');
   if(j.stage==='Packing')h+=B('wa','sticker','🏷️ Sticker','Print the box sticker (2 on one A4) — printing it moves the goods to Ready')+B('','packingToReady','→ Next','Packing done — move to Ready');
-  if(j.stage==='Ready'&&j.stickerAt)h+=B('ed','sticker','🏷️','Print the box sticker again');
+  if(j.stage==='Ready')h+=B('wa','sticker','🏷️ Sticker','View / print the box sticker (2 on one A4)');
   if(j.stage==='Ready'&&isSelfJ(j)){h+=B('','selfPickup','→ Next','Self pickup — goods collected, no L.R. needed (moves to Despatched)')+B('bill','openBill','🧾 Bill / E-way','Make the bill and e-way bill');}
   else if(j.stage==='Ready'){h+=j.packedAt?B('wa','sendPickup',j.pickupMsgAt?'📲 Pickup again':'📲 Pickup WhatsApp','WhatsApp the transporter with boxes and weight')+B('ed','packDetails','📦','Change boxes / weight'):B('','packDetails','📦 Boxes & weight','Enter number of boxes and weight — then send the pickup WhatsApp');
     h+=B('bill','openBill','🧾 Bill / E-way','Make the bill and e-way bill');

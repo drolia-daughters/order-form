@@ -2,6 +2,7 @@
 
 | Version | Date | What changed |
 |---|---|---|
+| 1.26.1 | 30 Nov 2026 | Box sticker: 🏷️ Sticker button now also in Ready. After choosing the address a preview opens with 👁 View full page and 🖨️ Print — A4, 2 stickers on one page |
 | 1.26.0 | 30 Nov 2026 | Accounts & Reports: new 💵 Receipts tab — enter money received from clients with date, Bank or Cash, amount, optional bill and note; installments allowed. Shows Bank / Cash totals and each client's balance (bills − receipts). A bill fully received becomes Paid automatically |
 | 1.25.0 | 30 Nov 2026 | Factory Production → Packing: new 🏷️ Sticker button — prints 2 box stickers on one A4 (TO: client's bill address, FROM: Sentire Technologies, Vadodara). ✏️ Edit address for a different delivery address (e.g. site) — Save keeps that location for next time (RAM ENGINEERS, DHULE / JALGAON…), Print without saving uses it once. Printing the sticker moves the job to Ready |
 | 1.24.5 | 30 Nov 2026 | Order Sheet: Advance received now has a Bank / Cash drop-down beside it (Bank is the default). Cash is shown as (CASH) in the order list, View Order and ACS bill details |
