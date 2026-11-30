@@ -236,11 +236,11 @@ const DELIV_K='ordersheet_delivery_addrs';   // {PARTY:[{city,address,phone}]}  
 function billAddr(party){const c=ST.client(party)||{};return {name:party,city:c.location||'',address:c.address||'',pincode:c.pincode||'',phone:c.phone||'',bill:true};}
 function stickerChoices(party){const l=(ST.get(DELIV_K,{})[party]||[]).map(a=>Object.assign({name:party},a));return [billAddr(party)].concat(l);}
 async function sticker(no){const j=getJob(no);if(!j)return;const party=j.party||(orderOf(j)||{}).partyName||'';
-  if(!document.getElementById('stkCss')){const st=document.createElement('style');st.id='stkCss';st.textContent='.st-act .stk-go{display:none}.stk-pick{display:block;width:100%;text-align:left;margin:6px 0;padding:10px 12px;border-radius:8px;border:1px solid rgba(34,197,94,.35);background:rgba(34,197,94,.08);color:inherit;font-size:13px;cursor:pointer}.stk-pick:hover{background:rgba(34,197,94,.2)}.stk-pick small{opacity:.65;display:block;margin-top:2px}';document.head.appendChild(st);}
+  if(!document.getElementById('stkCss')){const st=document.createElement('style');st.id='stkCss';st.textContent='.st-act .stk-go{display:none}.stk-pick{display:block;width:100%;text-align:left;margin:6px 0;padding:10px 12px;border-radius:8px;border:1px solid rgba(34,197,94,.35);background:rgba(34,197,94,.08);color:inherit;font-size:13px;cursor:pointer}.stk-pick{display:flex!important;gap:10px;align-items:center;justify-content:space-between;cursor:default!important}.stk-btns{display:flex;gap:6px;flex-shrink:0}.stk-btns button{padding:7px 12px;border-radius:7px;font-weight:600;cursor:pointer;border:1px solid #3b82f6;background:rgba(59,130,246,.12);color:#93c5fd}.stk-btns .stk-p{border-color:#22c55e;background:#22c55e;color:#fff}.stk-pick small{opacity:.65;display:block;margin-top:2px}';document.head.appendChild(st);}
   const ch=stickerChoices(party);window._stkPick=null;
-  const r=await ST.modal({title:'🏷️ Box sticker — '+E(no),sub:'Click the address to print. 2 stickers come on one A4 page.',
-    html:ch.map((a,i)=>`<button type="button" class="stk-pick" onclick="window._stkPick=${i};this.closest('.st-md').querySelector('.stk-go').click()"><b>${E(a.name)}${a.city?', '+E(a.city):''}</b>${a.bill?' <span style="color:#22c55e">· bill address</span>':''}<small>${E(a.address||'— no address in Masters → Clients —')}${a.pincode?' · PIN '+E(a.pincode):' · <b style="color:#ef4444">PIN missing</b>'}${a.phone?' · 📞 '+E(a.phone):' · <b style="color:#ef4444">phone missing</b>'}</small></button>`).join(''),
-    buttons:[{label:'Cancel',value:null},{label:'✏️ Edit address',value:'edit'},{label:'go',cls:'stk-go',onClick:()=>({pick:window._stkPick})}]});
+  const r=await ST.modal({title:'🏷️ Box sticker — '+E(no),sub:'👁 View or 🖨️ Print the address you need. A4 page · 2 stickers.',
+    html:ch.map((a,i)=>`<div class="stk-pick"><div><b>${E(a.name)}${a.city?', '+E(a.city):''}</b>${a.bill?' <span style="color:#22c55e">· bill address</span>':''}<small>${E(a.address||'— no address in Masters → Clients —')}${a.pincode?' · PIN '+E(a.pincode):' · <b style="color:#ef4444">PIN missing</b>'}${a.phone?' · 📞 '+E(a.phone):' · <b style="color:#ef4444">phone missing</b>'}</small></div><div class="stk-btns"><button type="button" class="stk-v" onclick="window._stkPick=${i};window._stkAct='view';this.closest('.st-md').querySelector('.stk-go').click()">👁 View</button><button type="button" class="stk-p" onclick="window._stkPick=${i};window._stkAct='print';this.closest('.st-md').querySelector('.stk-go').click()">🖨️ Print</button></div></div>`).join(''),
+    buttons:[{label:'Cancel',value:null},{label:'✏️ Edit address',value:'edit'},{label:'go',cls:'stk-go',onClick:()=>({pick:window._stkPick,act:window._stkAct})}]});
   if(!r)return;let a;
   if(r==='edit'){const b=billAddr(party);
     const e=await ST.modal({title:'✏️ Delivery address — '+E(party),sub:'For goods going to a site / different address (e.g. RAM ENGINEERS, JALGAON).',
@@ -258,9 +258,11 @@ async function sticker(no){const j=getJob(no);if(!j)return;const party=j.party||
     else{const all=ST.get(DELIV_K,{});const z=(all[party]||[]).find(q=>q.city===a.city);if(z){z.pincode=m.pin;z.phone=m.ph;ST.set(DELIV_K,all);}}
     toast('✓ PIN code & phone saved');}
   if(!a)return;const html=stickerHtml(j,a);
+  let pv='print';if(!(r&&r.act==='print')){
   setTimeout(()=>{const fr=document.getElementById('stkPrev');if(fr){const d=fr.contentWindow.document;d.open();d.write(html);d.close();}},50);
-  const pv=await ST.modal({title:'🏷️ Sticker — '+E(a.name)+(a.city?', '+E(a.city):''),sub:'A4 page · 2 stickers. Press 🖨️ Print to print'+(j.stage==='Packing'?' — printing moves the job to Ready.':'.'),wide:true,
+  pv=await ST.modal({title:'🏷️ Sticker — '+E(a.name)+(a.city?', '+E(a.city):''),sub:'A4 page · 2 stickers. Press 🖨️ Print to print'+(j.stage==='Packing'?' — printing moves the job to Ready.':'.'),wide:true,
     html:'<iframe id="stkPrev" style="width:100%;height:70vh;border:1px solid #333;border-radius:8px;background:#fff"></iframe>',buttons:[{label:'Close',value:null},{label:'👁 View full page',value:'view'},{label:'🖨️ Print',cls:'pri',value:'print'}]});
+  }
   if(pv==='view'){const w=window.open('','_blank');if(w){w.document.write(html);w.document.close();}return;}
   if(pv!=='print')return;printHtml(html);
   mutate(no,x=>{x.stickerAt=new Date().toISOString();x.deliveryTo=(a.name||party)+(a.city?', '+a.city:'');if(x.stage==='Packing'){x.stage='Ready';hist(x,'Ready','🏷️ Sticker printed ('+x.deliveryTo+') → Ready — goods ready to move outward');}else hist(x,x.stage,'🏷️ Sticker printed ('+x.deliveryTo+')');});

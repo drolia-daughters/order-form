@@ -2,6 +2,7 @@
 
 | Version | Date | What changed |
 |---|---|---|
+| 1.26.3 | 30 Nov 2026 | Box sticker: every address in the sticker window now has its own 👁 View and 🖨️ Print buttons — Print prints straight away, View opens the A4 preview (2 stickers) |
 | 1.26.2 | 30 Nov 2026 | PIN code and phone are now COMPULSORY: Masters → Clients will not save without a 6-digit PIN and a phone; sticker Edit address has a PIN code box (compulsory) and phone (empty = client's default phone). If a chosen address has no PIN/phone it asks for them and saves them. PIN and phone print big on the sticker |
 | 1.26.1 | 30 Nov 2026 | Box sticker: 🏷️ Sticker button now also in Ready. After choosing the address a preview opens with 👁 View full page and 🖨️ Print — A4, 2 stickers on one page |
 | 1.26.0 | 30 Nov 2026 | Accounts & Reports: new 💵 Receipts tab — enter money received from clients with date, Bank or Cash, amount, optional bill and note; installments allowed. Shows Bank / Cash totals and each client's balance (bills − receipts). A bill fully received becomes Paid automatically |
