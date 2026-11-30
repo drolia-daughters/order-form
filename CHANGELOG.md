@@ -2,6 +2,7 @@
 
 | Version | Date | What changed |
 |---|---|---|
+| 1.24.5 | 30 Nov 2026 | Order Sheet: Advance received now has a Bank / Cash drop-down beside it (Bank is the default). Cash is shown as (CASH) in the order list, View Order and ACS bill details |
 | 1.24.4 | 30 Nov 2026 | C&F commission changed to 10% of SP / pc × qty (final). Applies to all orders, old ones too — only a figure typed by hand is kept as it is |
 | 1.24.3 | 30 Nov 2026 | C&F now always shows the TOTAL (5% of SP / pc × qty) on each line, with the C&F GRAND TOTAL below — Order Sheet, order list, View Order and ACS bill details |
 | 1.24.2 | 30 Nov 2026 | C&F now shows on OLD orders too (e.g. HARIOM) — worked out automatically as 5% of SP / pc wherever an SP is entered |
