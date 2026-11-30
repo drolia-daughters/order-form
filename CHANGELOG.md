@@ -2,6 +2,7 @@
 
 | Version | Date | What changed |
 |---|---|---|
+| 1.26.8 | 30 Nov 2026 | Box sticker: new "Total boxes going" box. With As per order ticked, the order boxes print with item details and any extra boxes (e.g. hardware) print without item details on their own page; all numbered Box x of total |
 | 1.26.7 | 30 Nov 2026 | Box sticker "As per order": top-right label now exactly as the order sheet in the owner's format TYPE-WIRE (e.g. ALC-ORANGE-16MTR, DLC-ARMOURED-16MTR); old example text removed. Each item starts on its own page, 2 stickers per A4 |
 | 1.26.6 | 30 Nov 2026 | Box sticker "As per order": now ONE sticker per box, item taken exactly from the order sheet (type · capacity · wire) on the top right with pcs in that box and "Box x of y". 1 load cell per box; AS / DS = 2 pcs per box. 2 stickers per A4 page |
 | 1.26.5 | 30 Nov 2026 | Masters: address now has two lines (Address line 1 + Address line 2) for Clients, Vendors, Company address and Pickup address. Old addresses show in line 1. Bills keep the full address; the box sticker prints the two lines separately |
