@@ -2,6 +2,7 @@
 
 | Version | Date | What changed |
 |---|---|---|
+| 1.28.1 | 2 Dec 2026 | Security: new ⛔ Log out ALL users button (Admin / Sub Admin) — logs out every user on every device at once after one confirmation listing who goes; the Admin and Sub Admin stay logged in. The per-person "All devices" button now shows for every logged-in person, not only those on 2 devices |
 | 1.28.0 | 30 Nov 2026 | Accounts → Sales now shows quantity: new Qty (pcs) column (with items), "Qty sold (pcs)" total and qty by item at the top. New bills keep their item qty; 🔢 Read qty from saved bills reads the qty from the bills already saved; bills linked to an order fall back to the order's qty |
 | 1.27.1 | 30 Nov 2026 | Mark as Paid (Orders list, Payments, Accounts Receivables) now opens a pop-up for the payment details — date, amount, Bank/Cash, reference. Save & mark paid also records it in Accounts → 💵 Receipts; Anyway continue marks paid without details |
 | 1.27.0 | 30 Nov 2026 | Main Page: new 🔎 Ask Cohort box (Admins only) — type a question, it opens Cohort → Ask with the answer. Cohort: accurate DESPATCH answers — any question with despatch/dispatch/despatched counts ONLY orders whose status is Despatched (pending, production, awaiting, cancelled excluded), ONLY the asked type's lines (e.g. DLC), filters by despatch date for periods, shows the line-by-line records, says what was not counted, and warns about missing/future despatch dates or order-sheet vs production mismatches |

@@ -48,9 +48,9 @@ tr.blocked td{background:rgba(239,68,68,.07);}
   <p class="sub">See who is logged in right now, from which city and country, and log anyone out. Every login, wrong password, lock-out and change of rights is recorded below. Only the Admin and Sub Admin can open this page.</p>
   <div class="msg" id="msg"></div>
 
-  <h2>👥 Logged in now</h2>
+  <h2>👥 Logged in now <span class="sp"></span><button class="btn sm red" id="kickAllBtn" title="Logs out every user on every device. The Admin and Sub Admin stay logged in.">⛔ Log out ALL users</button></h2>
   <div class="tbl" id="live"><div class="box">Loading…</div></div>
-  <p class="dim" style="margin-bottom:6px">“Log out” ends that one device at once. “All devices” logs the person out everywhere. Logins outside India are shown in orange. The list refreshes every 30 seconds.</p>
+  <p class="dim" style="margin-bottom:6px">“Log out” ends that one device at once. “All devices” logs the person out everywhere. “⛔ Log out ALL users” logs out every user on every device at once (the Admin and Sub Admin stay logged in). Logins outside India are shown in orange. The list refreshes every 30 seconds.</p>
 
   <h2>🔒 Inter mode</h2>
   <div class="box" id="modeBox">Loading…</div>
@@ -105,7 +105,7 @@ function loadLive() {
         '<td>' + esc(x.device || '—') + '</td><td>' + esc(when(x.started_at)) + '</td>' +
         '<td><span class="dot ' + (on ? 'on' : '') + '"></span>' + esc(ago(x.last_active)) + '</td>' +
         '<td style="white-space:nowrap">' + (x.is_me ? '' : '<button class="btn sm red" onclick="endOne(' + i + ')">Log out</button> ') +
-        (count[x.login_id] > 1 || x.is_me ? '<button class="btn sm" onclick="endAll(' + i + ')">All devices</button>' : '') + '</td></tr>';
+        '<button class="btn sm" onclick="endAll(' + i + ')">All devices</button>' + '</td></tr>';
     }).join('') + '</table>';
   }).catch(function (e) { $('live').innerHTML = '<div class="box">' + esc(e.message) + '</div>'; });
 }
@@ -120,6 +120,33 @@ function endAll(i) {
   if (!confirm('Log out ' + x.name + ' (' + x.login_id + ') on EVERY device?' + (x.is_me ? '\n\nThis includes THIS computer — you will have to log in again.' : ''))) return;
   A.rpc('admin_end_all_sessions', { p_login_id: x.login_id }).then(function (n) { say('✓ ' + x.name + ' is logged out on ' + n + ' device' + (n === 1 ? '' : 's') + '.', true); refresh(); })
     .catch(function (e) { say(e.message); refresh(); });
+}
+
+// ── Log out ALL users (every device). Admin + Sub Admin (and you) stay logged in. ──
+function kickAllUsers() {
+  var keep = {};                                    // login IDs that must stay logged in
+  return A.rpc('admin_list_users').then(function (rows) {
+    (rows || []).forEach(function (u) { if (u.role === 'Admin' || (u.can_delete && u.can_approve)) keep[String(u.login_id).toLowerCase()] = 1; });
+  }, function () {}).then(function () {
+    var seen = {}, who = [];
+    LIVE.forEach(function (x) {
+      var id = String(x.login_id).toLowerCase();
+      if (x.is_me || x.role === 'Admin' || keep[id] || seen[id]) return;
+      seen[id] = 1; who.push(x);
+    });
+    if (!who.length) { say('No users are logged in right now — nothing to log out.', true); return; }
+    if (!confirm('Log out ALL these users on EVERY device?\n\n' + who.map(function (x) { return '• ' + x.name + ' (' + x.login_id + ')'; }).join('\n') +
+      '\n\nThe Admin and Sub Admin stay logged in. The users lose access at once and must log in again.')) return;
+    var done = 0, devs = 0, bad = [];
+    return who.reduce(function (p, x) {
+      return p.then(function () {
+        return A.rpc('admin_end_all_sessions', { p_login_id: x.login_id }).then(function (n) { done++; devs += (n || 0); }, function () { bad.push(x.name); });
+      });
+    }, Promise.resolve()).then(function () {
+      say('✓ ' + done + ' user' + (done === 1 ? '' : 's') + ' logged out on ' + devs + ' device' + (devs === 1 ? '' : 's') + '.' + (bad.length ? ' Could not log out: ' + bad.join(', ') : ''), !bad.length);
+      refresh();
+    });
+  });
 }
 
 // ── Security log ──
@@ -220,6 +247,7 @@ function switchMode(on) {
   return A.rpc('admin_set_inter_mode', { p_on: on }).then(function () { say(on ? '🔒 Inter mode is ON. Only saved addresses can log in.' : 'Inter mode is OFF.', true); refresh(); }).catch(function (e) { say(e.message); refresh(); });
 }
 
+$('kickAllBtn').onclick = function () { kickAllUsers(); };
 function refresh() { loadIps().then(function () { loadMode(); loadLive(); loadLog().then(locate); }); }
 
 $('refBtn').onclick = function () { say(''); refresh(); };
