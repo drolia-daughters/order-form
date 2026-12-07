@@ -63,7 +63,7 @@ input:disabled,select:disabled{opacity:.55;cursor:not-allowed;}
 <div class="topbar"><div class="topbar-brand"><div class="icon">FP</div><h1>Factory Production</h1><span>PHASE 3</span></div>
 <div class="tab-bar"><button class="tab-btn active" onclick="showV('dash')">Dashboard</button><button class="tab-btn" onclick="showV('board')">Master Board</button><button class="tab-btn" onclick="showV('jobs')">All Jobs</button><button class="tab-btn" onclick="showV('add')">+ New Job</button></div></div>
 <div class="main">
-<div class="flow">Flow: <b>Received → Bonding / Assembly → Wiring → Testing → Laser</b> (<i>🔐 Laser approval, then Laser done</i>) → <b>Packing</b> → <b>Ready</b> (📦 boxes &amp; weight → 📲 pickup WhatsApp to transporter, before 2 PM) → 🧾 Bill &amp; E-way bill → L.R. → 📦 <b>Dispatched</b> + WhatsApp to customer. &nbsp;Approvals: Admin, Sub Admin or Authorised person (set up in Masters).</div>
+<div class="flow">Flow: <b>Received → Bonding / Assembly → Testing → Laser</b> (<i>🔐 Laser approval, then Laser done</i>) → <b>Packing</b> → <b>Ready</b> (📦 boxes &amp; weight → 📲 pickup WhatsApp to transporter, before 2 PM) → 🧾 Bill &amp; E-way bill → L.R. → 📦 <b>Dispatched</b> + WhatsApp to customer. &nbsp;Approvals: Admin, Sub Admin or Authorised person (set up in Masters).</div>
 <div class="banner" id="pickupBanner"></div>
 <div class="apv-banner" id="apvBanner"></div>
 
@@ -88,7 +88,7 @@ input:disabled,select:disabled{opacity:.55;cursor:not-allowed;}
 <div class="form-group"><label>Delivery / Target Date</label><input type="date" id="jf_target"></div>
 <div class="form-group"><label>Priority</label><select id="jf_pri"><option>Normal</option><option>High</option><option>Urgent</option></select></div>
 <div class="form-group"><label>Assigned Worker</label><input type="text" id="jf_worker"></div>
-<div class="form-group"><label>Stage</label><select id="jf_stage"><option>Received</option><option value="Bonding">Bonding / Assembly</option><option>Wiring</option><option>Testing</option></select><div class="note" id="jf_stageNote" style="display:none;">Stage changes only through the flow buttons (approvals cannot be skipped).</div></div>
+<div class="form-group"><label>Stage</label><select id="jf_stage"><option>Received</option><option value="Bonding">Bonding / Assembly</option><option>Testing</option></select><div class="note" id="jf_stageNote" style="display:none;">Stage changes only through the flow buttons (approvals cannot be skipped).</div></div>
 <div class="form-group full"><label>Remarks</label><textarea id="jf_rem"></textarea></div>
 <div class="form-group full" style="flex-direction:row;gap:12px;justify-content:flex-end;flex-wrap:wrap;"><button type="button" class="btn pr-btn" id="jfPrint" style="display:none;" onclick="printJob(editId)">🖨️ Print Job Card</button><button type="button" class="btn wa-btn" id="jfWa" style="display:none;" onclick="waJob(editId)">💬 WhatsApp</button><button type="button" class="btn btn-ghost" onclick="resetJF()">Clear</button><button type="submit" class="btn btn-primary" id="jfBtn">+ Create Job</button></div>
 </form></div></div>
@@ -100,7 +100,9 @@ const g=k=>{try{return JSON.parse(localStorage.getItem(k))||[];}catch{return[];}
 const E=v=>ST.esc(v);
 /* 1.13.0: the 'Assembly' stage is now called 'Bonding' (strain gauge bonding). Old jobs are renamed once. */
 (function(){try{const jb=JSON.parse(localStorage.getItem('prod_jobs')||'[]');let ch=false;jb.forEach(j=>{if(j.stage==='Assembly'){j.stage='Bonding';ch=true;}(j.history||[]).forEach(h=>{if(h.stage==='Assembly'){h.stage='Bonding';ch=true;}if(h.note)h.note=h.note.replace(/\bAssembly\b/g,'Bonding');});});if(ch)localStorage.setItem('prod_jobs',JSON.stringify(jb));}catch(e){}})();
-const STAGES=['Received','Bonding','Wiring','Testing','Laser','Packing','Ready','Dispatched'];
+/* 1.28.2: the 'Wiring' stage is removed — Bonding goes straight to Testing. Jobs still sitting in Wiring are moved to Testing once. */
+(function(){try{const jb=JSON.parse(localStorage.getItem('prod_jobs')||'[]');let ch=false;jb.forEach(j=>{if(j.stage==='Wiring'){j.stage='Testing';(j.history=j.history||[]).push({stage:'Testing',date:new Date().toISOString(),note:'Wiring stage removed from the flow – moved to Testing'});ch=true;}});if(ch)localStorage.setItem('prod_jobs',JSON.stringify(jb));}catch(e){}})();
+const STAGES=['Received','Bonding','Testing','Laser','Packing','Ready','Dispatched'];
 const STAGE_IDX=Object.fromEntries(STAGES.map((x,i)=>[x,i]));
 /* 1.15.1: the Bonding stage is shown as 'Bonding / Assembly' (saved value stays 'Bonding') */
 const SL=s=>s==='Bonding'?'Bonding / Assembly':s;
@@ -134,11 +136,11 @@ function saveJob(e){e.preventDefault();const jobs=g(JK);const v=id=>document.get
       if(multi){delete f.type;delete f.qty;delete f.cap;delete f.wire;}
       Object.assign(j,f);if(!multi&&j.items&&j.items.length===1)j.items=[{type:j.type,qty:j.qty,capacity:j.cap,wire:j.wire}];hist(j,j.stage,'Job details edited');}
     editId=null;}
-  else{const st=v('jf_stage');const now=new Date().toISOString();jobs.push(Object.assign(f,{jobNo:genJobNo(),stage:STAGE_IDX[st]<=3?st:'Received',startDate:ST.today(),history:[{stage:st,date:now,note:'Job created'}],approvals:{}}));}
+  else{const st=v('jf_stage');const now=new Date().toISOString();jobs.push(Object.assign(f,{jobNo:genJobNo(),stage:STAGE_IDX[st]<=STAGE_IDX.Testing?st:'Received',startDate:ST.today(),history:[{stage:st,date:now,note:'Job created'}],approvals:{}}));}
   s(JK,jobs);resetJF();toast();showV('jobs');renderBanners();}
 function resetJF(){document.getElementById('jForm').reset();editId=null;document.getElementById('jfTitle').textContent='New Production Job';document.getElementById('jfBtn').textContent='+ Create Job';
   ['jfPrint','jfWa'].forEach(id=>document.getElementById(id).style.display='none');['jf_type','jf_qty','jf_cap','jf_wire','jf_stage'].forEach(id=>document.getElementById(id).disabled=false);
-  document.getElementById('jf_stage').innerHTML=['Received','Bonding','Wiring','Testing'].map(x=>`<option value="${x}">${SL(x)}</option>`).join('');
+  document.getElementById('jf_stage').innerHTML=['Received','Bonding','Testing'].map(x=>`<option value="${x}">${SL(x)}</option>`).join('');
   document.getElementById('jf_qty').required=true;document.getElementById('jf_itemsNote').style.display='none';document.getElementById('jf_stageNote').style.display='none';
   const t=document.getElementById('jf_target');if(t._stCheck)t._stCheck();}
 function editJob(no){const j=getJob(no);if(!j)return;resetJF();editId=no;
@@ -152,8 +154,8 @@ function editJob(no){const j=getJob(no);if(!j)return;resetJF();editId=no;
   const t=document.getElementById('jf_target');if(t._stCheck)t._stCheck();showV('add');}
 
 /* ═══════════ FLOW ACTIONS ═══════════ */
-// Simple steps (no approval): Received → Bonding → Wiring → Testing → Laser (1.16.0: Testing → Laser with Next; the laser approval is given in the Laser stage)
-function advance(no){const j=getJob(no);if(!j)return;const i=STAGE_IDX[j.stage]||0;if(i>3)return;
+// Simple steps (no approval): Received → Bonding → Testing → Laser (1.16.0: Testing → Laser with Next; the laser approval is given in the Laser stage)
+function advance(no){const j=getJob(no);if(!j)return;const i=STAGE_IDX[j.stage]||0;if(i>STAGE_IDX.Testing)return;
   const skipB=j.stage==='Bonding';mutate(no,x=>{x.stage=STAGES[i+1];hist(x,x.stage,skipB?'Bonding / Assembly done elsewhere – Next pressed, no gauge count':'Moved to '+x.stage);});toast('→ '+STAGES[i+1]);refreshAll();}
 /* 1.13.0: Bonding done - count the strain gauges used, so gauge stock and waste are known */
 async function bondingDone(no){const j=getJob(no);if(!j||j.stage!=='Bonding')return;
@@ -167,14 +169,14 @@ async function bondingDone(no){const j=getJob(no);if(!j||j.stage!=='Bonding')ret
       <label>Strain gauges USED (count from the stock issued)</label><input id="bd_g" type="number" min="0" placeholder="e.g. ${E((parseFloat(cells)||0)*per)}">
       <div id="bd_chk" class="hint" style="margin:8px 0;font-size:13px"></div>
       <label>Bonded by</label><input id="bd_by" value="${E(who)}"><label>Note (optional)</label><input id="bd_n" placeholder="e.g. 2 gauges broken while bonding">`,
-    buttons:[{label:'Cancel',value:null},{label:'✅ Save & move to Wiring',cls:'ok',onClick:(ov,err)=>{const q=id=>ov.querySelector('#'+id).value.trim();
+    buttons:[{label:'Cancel',value:null},{label:'✅ Save & move to Testing',cls:'ok',onClick:(ov,err)=>{const q=id=>ov.querySelector('#'+id).value.trim();
       const c=parseFloat(q('bd_c')),p=parseFloat(q('bd_p')),gg=parseFloat(q('bd_g'));
       if(!(c>0)){err.textContent='Enter how many load cells were bonded.';return false;}if(!(p>0)){err.textContent='Enter gauges per load cell.';return false;}
       if(!(gg>=0)||q('bd_g')===''){err.textContent='Enter how many strain gauges were used.';return false;}
       return {cells:c,per:p,gauges:gg,expected:c*p,extra:gg-c*p,by:q('bd_by'),note:q('bd_n'),at:new Date().toISOString()};}}]});
   if(!r)return;gm[tkey]=r.per;localStorage.setItem(GK,JSON.stringify(gm));
-  mutate(no,x=>{x.bonding=r;x.stage='Wiring';hist(x,'Wiring','Bonding done: '+r.cells+' load cells, '+r.gauges+' gauges used ('+r.expected+' needed'+(r.extra>0?', '+r.extra+' extra':r.extra<0?', '+(-r.extra)+' fewer':'')+')'+(r.by?' by '+r.by:'')+(r.note?' – '+r.note:''));});
-  toast(r.extra>0?'Bonding saved – '+r.extra+' extra gauges used':'Bonding saved → Wiring',3500);refreshAll();}
+  mutate(no,x=>{x.bonding=r;x.stage='Testing';hist(x,'Testing','Bonding done: '+r.cells+' load cells, '+r.gauges+' gauges used ('+r.expected+' needed'+(r.extra>0?', '+r.extra+' extra':r.extra<0?', '+(-r.extra)+' fewer':'')+')'+(r.by?' by '+r.by:'')+(r.note?' – '+r.note:''));});
+  toast(r.extra>0?'Bonding saved – '+r.extra+' extra gauges used':'Bonding saved → Testing',3500);refreshAll();}
 /* live check in the Bonding done window */
 document.addEventListener('input',e=>{if(!e.target.closest)return;const m=e.target.closest('.st-modal,.modal,body');const c=document.getElementById('bd_c');if(!c||!['bd_c','bd_p','bd_g'].includes(e.target.id))return;
   const cc=parseFloat(c.value)||0,p=parseFloat(document.getElementById('bd_p').value)||0,g2=document.getElementById('bd_g').value,ex=cc*p,box=document.getElementById('bd_chk');
@@ -460,10 +462,10 @@ async function stepBack(no){const j=getJob(no);if(!j)return;const i=STAGE_IDX[j.
 /* Which buttons a job shows, by stage */
 function flags(j){const a=j.approvals||{};const f=[];
   if(j.stage==='Laser'&&!a.laser)f.push('<span class="flag wait">🔐 needs laser approval</span>');
-  if(a.laser&&STAGE_IDX[j.stage]>=4)f.push('<span class="flag ok" title="'+E(a.laser.by+' · '+new Date(a.laser.at).toLocaleString('en-IN'))+'">✓ laser: '+E(a.laser.by)+'</span>');
+  if(a.laser&&STAGE_IDX[j.stage]>=STAGE_IDX.Laser)f.push('<span class="flag ok" title="'+E(a.laser.by+' · '+new Date(a.laser.at).toLocaleString('en-IN'))+'">✓ laser: '+E(a.laser.by)+'</span>');
   if(ST.canBill()&&j.orderRef&&(j.stage==='Laser'||j.stage==='Ready')&&!j.billNo)f.push('<span class="flag wait">🧾 bill details ready (💰)'+(j.boxes?' · '+E(j.boxes)+' box, '+E(j.weight||'—')+' kg':'')+'</span>');
   if(j.stage==='Ready'&&!j.packedAt&&!isSelfJ(j))f.push('<span class="flag warn">enter boxes & weight</span>');
-  if(j.packedAt&&STAGE_IDX[j.stage]>=6)f.push('<span class="flag ok">✓ packed: '+E(j.boxes||'?')+' box</span>');
+  if(j.packedAt&&STAGE_IDX[j.stage]>=STAGE_IDX.Ready)f.push('<span class="flag ok">✓ packed: '+E(j.boxes||'?')+' box</span>');
   if(j.stage==='Ready'&&isSelfJ(j))f.push('<span class="flag ok">🚗 self pickup — no L.R.</span>');
   if(j.stage==='Ready'&&!j.pickupMsgAt&&!isSelfJ(j))f.push('<span class="flag bad">📲 pickup msg not sent</span>');
   if(j.pickupMsgAt&&j.stage==='Ready')f.push('<span class="flag ok">📲 pickup '+ST.fmtDate(j.pickupFor)+'</span>');
@@ -475,8 +477,8 @@ function flags(j){const a=j.approvals||{};const f=[];
 function actions(j,compact){const no=E(j.jobNo);const a=j.approvals||{};let h='';
   const B=(cls,fn,label,tip)=>`<button class="stg-btn ${cls}" title="${E(tip||'')}" onclick="event.stopPropagation();${fn}('${no}')">${label}</button>`;
   if(isCanc(j))return '<span class="flag bad" style="text-decoration:none;">✕ ORDER CANCELLED — STOP WORK</span>';
-  if(j.stage==='Bonding')h+=B('bond','bondingDone','✅ Bonding done','Enter the load cells bonded and the strain gauges used, then move to Wiring')+B('','advance','→ Next','Bonding / Assembly done somewhere else – move straight to Wiring without the gauge count');
-  else if(STAGE_IDX[j.stage]<=3)h+=B('','advance','→ Next','Move to '+STAGES[STAGE_IDX[j.stage]+1]);
+  if(j.stage==='Bonding')h+=B('bond','bondingDone','✅ Bonding done','Enter the load cells bonded and the strain gauges used, then move to Testing')+B('','advance','→ Next','Bonding / Assembly done somewhere else – move straight to Testing without the gauge count');
+  else if(STAGE_IDX[j.stage]<=STAGE_IDX.Testing)h+=B('','advance','→ Next','Move to '+STAGES[STAGE_IDX[j.stage]+1]);
   if(j.stage==='Laser')h+=a.laser?B('','laserDone','→ Next','Laser done – move to Packing'):B('apv','approveLaser','🔐 Laser approval','Admin / Sub Admin / Authorised approves laser');
   if(ST.canBill()&&(j.stage==='Laser'||j.stage==='Ready')&&j.orderRef)h+=B('bill','billDetails','💰 Bill details','Order details with rates — for Accounts');
   if(j.stage==='Packing')h+=B('wa','sticker','🏷️ Sticker','Print the box sticker (2 on one A4) — printing it moves the goods to Ready')+B('','packingToReady','→ Next','Packing done — move to Ready');
@@ -496,13 +498,13 @@ function actions(j,compact){const no=E(j.jobNo);const a=j.approvals||{};let h=''
 function renderJobs(){const jobs=VJ(),srch=(document.getElementById('jSrch')?.value||'').toLowerCase(),filt=document.getElementById('jFilt')?.value||'';const today=ST.today();
   const fl=jobs.filter(j=>{const its=itemsOf(j);if(srch&&!((j.party+' '+j.jobNo+' '+(j.orderRef||'')+' '+ST.itemsShort(its)).toLowerCase().includes(srch)))return false;if(filt&&j.stage!==filt)return false;return true;});
   document.getElementById('jBody').innerHTML=fl.slice().reverse().map(j=>{const si=STAGE_IDX[j.stage]||0;const pct=Math.round((si/(STAGES.length-1))*100);const clr=STAGE_CLR[j.stage]||'#666';
-    const overdue=j.target&&j.target<today&&STAGE_IDX[j.stage]<6;const its=itemsOf(j);const tot=its.reduce((a,b)=>a+(parseFloat(b.qty)||0),0);
+    const overdue=j.target&&j.target<today&&STAGE_IDX[j.stage]<STAGE_IDX.Ready;const its=itemsOf(j);const tot=its.reduce((a,b)=>a+(parseFloat(b.qty)||0),0);
     return `<tr style="${isCanc(j)?'opacity:0.45;text-decoration:line-through;':j.stage==='Dispatched'?'opacity:0.55;':''}"><td style="min-width:200px;">${actions(j)}</td><td style="font-family:var(--mono);font-weight:600;color:var(--accent);">${E(j.jobNo)}</td><td style="font-family:var(--mono);font-size:10px;">${E(j.orderRef)||'—'}</td><td><strong>${E(j.party)}</strong></td><td>${its.map(i=>E(i.type||'—')+(ST.prodCap(i)?' <span style="color:var(--text-dim)">'+E(ST.prodCap(i))+'</span>':'')).join('<br>')}</td><td>${its.length>1?its.map(i=>E(i.qty)).join('<br>')+'<div style="font-size:10px;color:var(--green);font-family:var(--mono);">= '+tot+'</div>':'<strong>'+E(its[0].qty)+'</strong>'}</td><td><span class="tag" style="background:${clr}22;color:${clr};">${E(j.stage)}</span><div>${flags(j)}</div></td><td><div class="pbar" style="width:80px;"><div class="pfill" style="width:${pct}%;background:${clr};"></div></div><span style="font-size:9px;font-family:var(--mono);color:var(--text-dim);">${pct}%</span></td><td style="font-family:var(--mono);font-size:10px;">${ST.fmtDate(j.startDate)||'—'}</td><td style="font-family:var(--mono);font-size:10px;${overdue?'color:var(--red);font-weight:700;':''}">${ST.fmtDate(j.target)||'—'}${overdue?' ⚠':''}</td><td style="font-family:var(--mono);font-size:10px;">${j.boxes?E(j.boxes)+' box':'—'}${j.weight?'<br>'+E(j.weight)+' kg':''}</td><td>${E(j.worker)||'—'}</td><td>${j.priority==='Urgent'?'<span class="tag" style="background:rgba(239,68,68,0.12);color:var(--red);">🔥 URGENT</span>':j.priority==='High'?'<span class="tag" style="background:rgba(245,158,11,0.12);color:var(--orange);">⚡ HIGH</span>':'Normal'}</td><td style="white-space:normal;max-width:160px;">${E(j.remarks)||'—'}</td></tr>`;}).join('');}
 function renderBoard(){const jobs=VJ();
   document.getElementById('bRow').innerHTML=STAGES.map(st=>{const stJ=jobs.filter(j=>j.stage===st);const clr=STAGE_CLR[st];
     return `<div class="board-col" style="border-top:3px solid ${clr};"><h3>${SL(st)}</h3><div class="cnt" style="color:${clr};">${stJ.length}</div>${stJ.map(j=>`<div class="jcard" style="${isCanc(j)?'opacity:0.45;text-decoration:line-through;':''}"><b>${E(j.party)}</b><small>${E(j.jobNo)}${j.orderRef?' · '+E(j.orderRef):''}</small><small>${E(ST.itemsShort(itemsOf(j)))}</small>${j.boxes?'<small>'+E(j.boxes)+' box · '+E(j.weight||'—')+' kg</small>':''}<div>${flags(j)}</div><div class="acts">${actions(j,true)}</div></div>`).join('')}</div>`;}).join('');}
 function renderDash(){const jobs=VJ(true),today=ST.today();const active=jobs.filter(j=>j.stage!=='Dispatched');
-  const totalQty=active.reduce((a,j)=>a+itemsOf(j).reduce((x,i)=>x+(parseFloat(i.qty)||0),0),0);const overdue=active.filter(j=>j.target&&j.target<today&&STAGE_IDX[j.stage]<6);
+  const totalQty=active.reduce((a,j)=>a+itemsOf(j).reduce((x,i)=>x+(parseFloat(i.qty)||0),0),0);const overdue=active.filter(j=>j.target&&j.target<today&&STAGE_IDX[j.stage]<STAGE_IDX.Ready);
   let html=`<div class="stat-card"><div class="num" style="color:var(--blue);">${jobs.length}</div><div class="lab">Total Jobs</div></div><div class="stat-card"><div class="num" style="color:var(--accent);">${active.length}</div><div class="lab">Active</div></div><div class="stat-card"><div class="num" style="color:var(--cyan);">${totalQty}</div><div class="lab">Total Pcs</div></div><div class="stat-card"><div class="num" style="color:var(--red);">${overdue.length}</div><div class="lab">Overdue</div></div>`;
   STAGES.slice(0,-1).forEach(st=>{html+=`<div class="stat-card"><div class="num" style="color:${STAGE_CLR[st]};">${active.filter(j=>j.stage===st).length}</div><div class="lab">${SL(st)}</div></div>`;});
   document.getElementById('dStats').innerHTML=html;
