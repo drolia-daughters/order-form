@@ -2,6 +2,7 @@
 
 | Version | Date | What changed |
 |---|---|---|
+| 1.29.0 | 7 Dec 2026 | Job Work: (1) Unit is now a pick list — pcs, kg, set, box, mtr — so material can be sent in kg. (2) On Receive back and Transfer, new ⇄ "Output is different" button: IN description + qty (e.g. 2850 kg material used) and OUT description + qty (e.g. 350 pcs Block 40x50). The IN material is cleared from the job worker and the OUT item moves on. (3) New Stage column (Where are my goods + Register + CSV): Raw material, or Ready for production for any item that came OUT of a job worker. New stat: Kg at job workers |
 | 1.28.2 | 7 Dec 2026 | Factory Production: the Wiring stage is removed. Flow is now Received → Bonding / Assembly → Testing → Laser → Packing → Ready → Dispatched. "Bonding done" and "→ Next" from Bonding go straight to Testing. Any job still in Wiring is moved to Testing once, with a note in its history. Demo data in Cohort follows the new flow |
 | 1.28.1 | 2 Dec 2026 | Security: new ⛔ Log out ALL users button (Admin / Sub Admin) — logs out every user on every device at once after one confirmation listing who goes; the Admin and Sub Admin stay logged in. The per-person "All devices" button now shows for every logged-in person, not only those on 2 devices |
 | 1.28.0 | 30 Nov 2026 | Accounts → Sales now shows quantity: new Qty (pcs) column (with items), "Qty sold (pcs)" total and qty by item at the top. New bills keep their item qty; 🔢 Read qty from saved bills reads the qty from the bills already saved; bills linked to an order fall back to the order's qty |
