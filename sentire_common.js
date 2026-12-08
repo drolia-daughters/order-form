@@ -264,20 +264,71 @@ ST.orderForJob=j=>{const o=j.orderRef&&ST.findOrder(j.orderRef);if(o)return o;
 // ─── Messages ───
 ST.pickupMessage=(j,o,when)=>{const c=ST.company();const items=ST.items((o&&(o.items||o.loadcellType))?o:j);
   return `Dear ${(o&&o.transporterName)||j.transporter||'Transporter'},\n\n🚚 *Pickup Request — ${c.name}*\n\nPlease send a vehicle *${when}* to collect goods.\n\n• Pickup address: ${c.pickupAddress||c.address||'(our factory)'}\n• Consignee: ${j.party}${o&&o.location?', '+o.location:''}\n• No. of boxes: *${j.boxes||'—'}*\n• Approx. weight: *${j.weight||'—'} kg*\n• Items: ${ST.itemsShort(items)}\n• Ref: ${j.orderRef||''} / ${j.jobNo}\n${c.phone?'• Contact: '+c.phone+'\n':''}\nKindly confirm the vehicle and time.\n\nThank you.`;};
-ST.despatchMessage=(o,j)=>{const items=ST.items(o);const boxes=(j&&j.boxes)||o.boxes,weight=(j&&j.weight)||o.weight;
+ST.despatchMessage=(o,j,lot)=>{if(lot&&ST.lotsOf(o).length)return ST.lotMessage(o,lot);const items=ST.items(o);const boxes=(j&&j.boxes)||o.boxes,weight=(j&&j.weight)||o.weight;
   return `Dear ${o.partyName},\n\n📦 *Your goods have been despatched.*\n\n• Order: ${o.orderNo}${o.billNo?'\n• Invoice: '+o.billNo:''}\n• Items: ${ST.itemsShort(items)}\n• Transporter: ${o.transporterName||'—'}\n• L.R. No: *${o.lrNumber||'—'}*\n• No. of boxes: ${boxes||'—'}\n• Weight: ${weight?weight+' kg':'—'}\n• Despatch date: ${ST.fmtDate(o.dod)||'—'}${o.trackingLink?'\n• Track: '+o.trackingLink:''}\n\nThank you for your order.\n— ${ST.company().name}`;};
 
+ST.lotMessage=(o,l)=>{const its=ST.items(o).map((it,k)=>({type:it.type,qty:(l.items||[])[k]||0})).filter(x=>parseFloat(x.qty)>0);const left=ST.balancePcs(o);const n=ST.lotsOf(o).indexOf(l)+1;
+  return `Dear ${o.partyName},\n\n📦 *Your goods have been despatched${left>0?' (part '+n+')':' (final lot)'}.*\n\n• Order: ${o.orderNo}${l.bill?'\n• Invoice: '+l.bill:''}\n• Items sent now: ${ST.itemsShort(its)}\n• Transporter: ${l.transporter||o.transporterName||'—'}\n• L.R. No: *${l.lr||'—'}*\n• No. of boxes: ${l.boxes||'—'}\n• Weight: ${l.weight?l.weight+' kg':'—'}\n• Despatch date: ${ST.fmtDate(l.dod)||'—'}${l.tracking?'\n• Track: '+l.tracking:''}${left>0?'\n\n⏳ Balance *'+left+' pcs* will follow soon.':''}\n\nThank you for your order.\n— ${ST.company().name}`;};
 // Despatch: record LR on the order AND the production job, then message the customer
 ST.recordDespatch=function(orderNo,d){const now=new Date().toISOString();
+  /* 1.30.0: an order that was part-despatched before → this despatch is the LAST lot (whatever balance is left) */
+  const o0=ST.findOrder(orderNo);if(o0&&ST.lotsOf(o0).length&&ST.balancePcs(o0)>0&&o0.status!=='cancelled')ST.updateOrder(orderNo,x=>{x.lots.push(ST.mkLot(d,ST.balanceItems(x).map(i=>parseFloat(i.qty)||0),(ST.jobs().find(j=>j.orderRef===orderNo)||{}).billNo));});
   const o=ST.updateOrder(orderNo,o=>{o.lrNumber=d.lr;o.dod=d.dod;if(d.transporter)o.transporterName=d.transporter;if(d.tracking)o.trackingLink=d.tracking;
     if(d.boxes)o.boxes=d.boxes;if(d.weight)o.weight=d.weight;if(o.status!=='cancelled'){o.status='completed';o.completedAt=o.completedAt||now;}o.despatchMsgAt=null;});
   const j=ST.updateJobByOrder(orderNo,j=>{j.lrNumber=d.lr;j.dod=d.dod;if(d.boxes)j.boxes=d.boxes;if(d.weight)j.weight=d.weight;if(d.transporter)j.transporter=d.transporter;
     if(j.stage!=='Dispatched'){j.stage='Dispatched';(j.history=j.history||[]).push({stage:'Dispatched',date:now,note:'Despatched · L.R. '+d.lr});}});
   return {order:o,job:j};};
+/* ═══ 1.30.0 PART DESPATCH — one order can go in 2, 3… lots, each with its own L.R. number and date.
+   Until the full quantity is sent the order stays open and its job goes back to "Received" on the Factory board. ═══ */
+ST.lotsOf=o=>(o&&Array.isArray(o.lots))?o.lots:[];
+ST.sentQty=(o,k)=>ST.lotsOf(o).reduce((s,l)=>s+(parseFloat((l.items||[])[k])||0),0);
+ST.balanceItems=o=>ST.items(o).map((it,k)=>Object.assign({},it,{qty:String(Math.max(0,(parseFloat(it.qty)||0)-ST.sentQty(o,k)))}));
+ST.balancePcs=o=>ST.balanceItems(o).reduce((s,i)=>s+(parseFloat(i.qty)||0),0);
+ST.isPart=o=>!!o&&o.status!=='completed'&&o.status!=='cancelled'&&ST.lotsOf(o).length>0&&ST.balancePcs(o)>0;
+ST.mkLot=(d,qtys,bill)=>({lr:d.lr||'',dod:d.dod||'',transporter:d.transporter||'',tracking:d.tracking||'',boxes:d.boxes||'',weight:d.weight||'',bill:bill||'',
+  items:qtys,pcs:qtys.reduce((a,b)=>a+(parseFloat(b)||0),0),at:new Date().toISOString(),by:(window.SentireAuth&&SentireAuth.user&&SentireAuth.user.name)||''});
+ST.lotsText=o=>ST.lotsOf(o).map((l,i)=>'Lot '+(i+1)+': '+l.pcs+' pcs · L.R. '+(l.lr||'—')+' · '+(ST.fmtDate(l.dod)||'—')).join('\n');
+/* Record one lot. Sends the rest → normal full despatch. Less than the balance → order stays open, job back to Received. */
+ST.despatchLot=function(orderNo,d,qtys){const o0=ST.findOrder(orderNo);if(!o0)return null;
+  const bal=ST.balanceItems(o0).map(i=>parseFloat(i.qty)||0);qtys=bal.map((b,k)=>Math.max(0,Math.min(b,parseFloat(qtys[k])||0)));
+  const left=bal.reduce((a,b,k)=>a+b-qtys[k],0);const j0=ST.jobs().find(j=>j.orderRef===orderNo);
+  if(left<=0){if(ST.lotsOf(o0).length)ST.updateOrder(orderNo,x=>{x.lots.push(ST.mkLot(d,qtys,j0&&j0.billNo));});
+    /* lot already added above → recordDespatch sees balance 0 and does not add it again */
+    const r=ST.recordDespatch(orderNo,d);return Object.assign(r,{full:true,lot:ST.lotsOf(r.order).slice(-1)[0]});}
+  const now=new Date().toISOString();const lot=ST.mkLot(d,qtys,j0&&j0.billNo);
+  const o=ST.updateOrder(orderNo,x=>{(x.lots=x.lots||[]).push(lot);x.lrNumber='';x.dod='';delete x.completedAt;x.partAt=now;if(x.status==='completed'||!x.status)x.status='pending';
+    if(d.transporter)x.transporterName=d.transporter;x.despatchMsgAt=null;});
+  const j=ST.updateJobByOrder(orderNo,x=>{const prev=x.stage;x.stage='Received';x.items=ST.balanceItems(o).filter(i=>parseFloat(i.qty)>0).map(i=>{const c=Object.assign({},i);delete c.rate;delete c.sp;return c;});
+    const sm=ST.itemsSummary(x.items);x.type=sm.loadcellType;x.qty=sm.quantity;x.cap=sm.capacity;x.wire=sm.wire;
+    x.approvals={};['packedAt','pickupMsgAt','pickupFor','billNo','ewayBill','ewbAt','boxes','weight','lrNumber','dod','selfAt'].forEach(k=>delete x[k]);
+    (x.history=x.history||[]).push({stage:'Received',date:now,note:'Part despatch from '+prev+': '+lot.pcs+' pcs sent · L.R. '+(lot.lr||'—')+' — balance '+left+' pcs back to Order Received'});});
+  return {order:o,job:j,full:false,lot,left};};
+/* Close an open part-despatched order: the balance is not going to be sent */
+ST.cancelBalance=function(orderNo,by){const o0=ST.findOrder(orderNo);if(!ST.isPart(o0))return null;const left=ST.balancePcs(o0);const now=new Date().toISOString();const last=ST.lotsOf(o0).slice(-1)[0]||{};
+  const o=ST.updateOrder(orderNo,x=>{x.balanceCancelled={pcs:left,at:now,by:by||''};x.status='completed';x.completedAt=now;x.lrNumber=last.lr||'';x.dod=last.dod||'';});
+  const j=ST.updateJobByOrder(orderNo,x=>{x.stage='Dispatched';x.lrNumber=last.lr||'';x.dod=last.dod||'';(x.history=x.history||[]).push({stage:'Dispatched',date:now,note:'Balance '+left+' pcs CANCELLED'+(by?' by '+by:'')+' — order closed with '+ST.lotsOf(o).length+' lot(s) sent'});});
+  return {order:o,job:j,left};};
+/* The lot pop-up: pieces to send now for each item line + L.R., date, transporter, boxes, weight */
+ST.lotDialog=async function(orderNo,pre){pre=pre||{};const o=ST.findOrder(orderNo);if(!o)return null;const E=ST.esc;
+  const bal=pre.fromItems?ST.items(o):ST.balanceItems(o);const its=ST.items(o);const lots=ST.lotsOf(o);
+  const trs=ST.get(ST.K.transporters,[]).slice().sort();const tr=pre.transporter||o.transporterName||'';
+  const rows=its.map((it,k)=>{const b=parseFloat(bal[k].qty)||0;return '<tr><td>'+E(it.type||'—')+(it.capacity?' · '+E(it.capacity):'')+'</td><td style="text-align:center">'+E(it.qty||0)+'</td><td style="text-align:center">'+ST.sentQty(o,k)+'</td><td style="text-align:center"><b>'+b+'</b></td><td><input class="lot-q" data-k="'+k+'" data-max="'+b+'" type="number" min="0" max="'+b+'" value="'+(pre.qty0?0:b)+'" style="width:100%;max-width:90px;box-sizing:border-box"'+(b?'':' disabled')+'></td></tr>';}).join('');
+  return ST.modal({title:pre.title||'📦 Despatch — '+E(o.orderNo),wide:true,sub:E(o.partyName)+(lots.length?' · '+lots.length+' lot(s) already sent':'')+' · send less than the balance = PART despatch (the rest stays pending in Factory Production)',
+    html:'<table class="st-tbl" style="width:100%;table-layout:fixed;font-size:13px;margin-bottom:10px"><tr><th style="text-align:left">Item</th><th>Ordered</th><th>Sent before</th><th>Balance</th><th>Sending now</th></tr>'+rows+'</table>'
+      +(lots.length?'<div class="st-sub" style="white-space:pre-line;margin-bottom:8px">'+E(ST.lotsText(o))+'</div>':'')
+      +'<label>L.R. Number *</label><input id="lot_lr" value="'+E(pre.lr||'')+'" placeholder="LR-123456"'+(pre.lockLR?' readonly':'')+'><label>Despatch Date *</label><input id="lot_d" type="date" value="'+E(pre.dod||ST.today())+'"'+(pre.lockLR?' readonly':'')+'>'
+      +'<label>Transporter</label><select id="lot_tr"><option value="">— Select —</option>'+trs.map(x=>'<option '+(x===tr?'selected':'')+'>'+E(x)+'</option>').join('')+'</select>'
+      +'<label>No. of boxes</label><input id="lot_b" value="'+E(pre.boxes||'')+'"><label>Weight (kg)</label><input id="lot_w" value="'+E(pre.weight||'')+'"><label>Tracking link (optional)</label><input id="lot_t" value="'+E(pre.tracking||'')+'">',
+    buttons:[{label:'Cancel',value:null},{label:pre.okLabel||'✓ Save despatch',cls:'ok',onClick:(ov,err)=>{const q=id=>ov.querySelector('#'+id).value.trim();
+      const qtys=its.map((_,k)=>{const el=ov.querySelector('.lot-q[data-k="'+k+'"]');return el?Math.max(0,parseFloat(el.value)||0):0;});
+      for(const el of ov.querySelectorAll('.lot-q'))if((parseFloat(el.value)||0)>(parseFloat(el.dataset.max)||0)){err.textContent='Sending now cannot be more than the balance.';return false;}
+      if(!qtys.some(x=>x>0)){err.textContent='Enter the pieces sent in this lot.';return false;}
+      if(!q('lot_lr')){err.textContent='Enter the L.R. number (type SELF for own vehicle).';return false;}if(!q('lot_d')){err.textContent='Enter the despatch date.';return false;}
+      return {d:{lr:q('lot_lr'),dod:q('lot_d'),transporter:q('lot_tr'),boxes:q('lot_b'),weight:q('lot_w'),tracking:q('lot_t')},qtys};}}]});};
 ST.sendDespatchWA=function(orderNo){const o=ST.findOrder(orderNo);if(!o)return false;const j=ST.jobs().find(x=>x.orderRef===orderNo);
   const phone=o.clientPhone||ST.client(o.partyName).phone;
   if(!phone){alert('No WhatsApp number for '+o.partyName+'. Add it in Masters → Clients, then use "Resend despatch WhatsApp".');return false;}
-  ST.openWA(phone,ST.despatchMessage(o,j));ST.updateOrder(orderNo,x=>{x.despatchMsgAt=new Date().toISOString();});return true;};
+  ST.openWA(phone,ST.despatchMessage(o,j,ST.lotsOf(o).slice(-1)[0]));ST.updateOrder(orderNo,x=>{x.despatchMsgAt=new Date().toISOString();});return true;};
 
 // ─── PAYMENTS: due date, reminders, escalation ───
 ST.payInfo=function(o){const cl=ST.client(o.partyName);const mode=o.paymentMode||cl.paymentMode||'';const days=parseInt(o.creditDays||cl.creditDays)||0;
@@ -313,7 +364,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('.st-btn.wa[data-
 
 
 // Despatch recorded → show the customer message with a Send button (one tap, so the browser allows WhatsApp)
-ST.offerDespatch=async function(orderNo){const o=ST.findOrder(orderNo);if(!o)return;const j=ST.jobs().find(x=>x.orderRef===orderNo);const msg=ST.despatchMessage(o,j);
+ST.offerDespatch=async function(orderNo,lot){const o=ST.findOrder(orderNo);if(!o)return;const j=ST.jobs().find(x=>x.orderRef===orderNo);if(!lot&&ST.lotsOf(o).length)lot=ST.lotsOf(o).slice(-1)[0];const msg=ST.despatchMessage(o,j,lot);
   const phone=o.clientPhone||ST.client(o.partyName).phone;const email=o.clientEmail||ST.client(o.partyName).email;
   const btns=[{label:'Later',value:null}];
   if(email)btns.push({label:'📧 Email',onClick:()=>{window.open('mailto:'+email+'?subject='+encodeURIComponent('Order Despatched - '+o.orderNo+' | L.R. '+(o.lrNumber||''))+'&body='+encodeURIComponent(msg.replace(/\*/g,'')),'_blank');return false;}});

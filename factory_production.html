@@ -125,7 +125,7 @@ const isSelfJ=j=>ST.isSelf(trOf(j));
 const despAt=j=>{if(j.selfAt)return new Date(j.selfAt).getTime();const h=(j.history||[]).filter(x=>x.stage==='Dispatched').pop();if(h&&h.date)return new Date(h.date).getTime();return j.dod?new Date(j.dod+'T23:59:59').getTime():Date.now();};
 const oldSelf=j=>j.stage==='Dispatched'&&isSelfJ(j)&&Date.now()-despAt(j)>86400000;
 const VJ=noCanc=>g(JK).filter(j=>{if(oldSelf(j))return false;const c=cancelDay(j);return c===null||(!noCanc&&c>=ST.today());});
-const itemsOf=j=>{const o=orderOf(j);return ST.items(o||{items:j.items,type:j.type,qty:j.qty,cap:j.cap,wire:j.wire});};
+const itemsOf=j=>{const o=orderOf(j);if(ST.isPart(o))return ST.balanceItems(o).filter(i=>parseFloat(i.qty)>0);return ST.items(o||{items:j.items,type:j.type,qty:j.qty,cap:j.cap,wire:j.wire});};
 const trOf=j=>{const o=orderOf(j);return (o&&o.transporterName)||j.transporter||'';};
 const refreshAll=()=>{renderDash();renderBoard();renderJobs();renderBanners();advanceAlert();};
 
@@ -448,6 +448,14 @@ async function enterLR(no){const j=getJob(no);if(!j||j.stage!=='Dispatched'||j.l
   if(!r)return;
   if(j.orderRef&&ST.findOrder(j.orderRef)){ST.recordDespatch(j.orderRef,r);refreshAll();toast('📦 Despatched — L.R. '+r.lr);ST.offerDespatch(j.orderRef);}
   else{mutate(no,x=>{Object.assign(x,{lrNumber:r.lr,dod:r.dod,boxes:r.boxes||x.boxes,weight:r.weight||x.weight,transporter:r.transporter||x.transporter,stage:'Dispatched'});hist(x,'Dispatched','Despatched · L.R. '+r.lr);});refreshAll();toast('📦 Despatched — L.R. '+r.lr);offerJobDespatch(no);}}
+/* 1.30.0 PART DESPATCH */
+async function partDespatch(no){const j=getJob(no);const o=orderOf(j);if(!j||!o)return;
+  const r=await ST.lotDialog(o.orderNo,{transporter:trOf(j),boxes:j.boxes,weight:j.weight,tracking:o.trackingLink||ST.transporter(trOf(j)).trackingBase||''});if(!r)return;
+  const res=ST.despatchLot(o.orderNo,r.d,r.qtys);if(!res)return;refreshAll();
+  toast(res.full?'📦 Full order despatched — L.R. '+r.d.lr:'📦 Part sent ('+res.lot.pcs+' pcs) — balance '+res.left+' pcs back to Order Received',4000);ST.offerDespatch(o.orderNo,res.lot);}
+function cancelBal(no){const j=getJob(no);const o=orderOf(j);if(!ST.isPart(o))return;
+  if(!confirm('Cancel the balance of '+o.orderNo+' ('+o.partyName+')?\n\nBalance '+ST.balancePcs(o)+' pcs will NOT be sent.\nThe order closes as despatched with the '+ST.lotsOf(o).length+' lot(s) already sent:\n\n'+ST.lotsText(o)))return;
+  ST.cancelBalance(o.orderNo,(window.SentireAuth&&SentireAuth.user&&SentireAuth.user.name)||'');refreshAll();toast('✖ Balance cancelled — order closed');}
 async function offerJobDespatch(no){const j=getJob(no);const cl=ST.client(j.party);const o={orderNo:j.orderRef||j.jobNo,partyName:j.party,items:itemsOf(j),transporterName:j.transporter,lrNumber:j.lrNumber,dod:j.dod,billNo:j.billNo,boxes:j.boxes,weight:j.weight};
   const msg=ST.despatchMessage(o,j);await ST.modal({title:'📦 Despatched — inform the customer',sub:cl.phone?'WhatsApp to '+j.party+' ('+cl.phone+')':'No WhatsApp number for '+j.party+' — add it in Masters → Clients.',html:`<div class="st-lines">${E(msg)}</div>`,
     buttons:[{label:'Later',value:null},{label:'💬 Send WhatsApp',cls:'ok',onClick:(ov,err)=>{if(!cl.phone){err.textContent='No number saved.';return false;}ST.openWA(cl.phone,msg);return true;}}]});}
@@ -470,6 +478,7 @@ function flags(j){const a=j.approvals||{};const f=[];
   if(j.stage==='Ready'&&!j.pickupMsgAt&&!isSelfJ(j))f.push('<span class="flag bad">📲 pickup msg not sent</span>');
   if(j.pickupMsgAt&&j.stage==='Ready')f.push('<span class="flag ok">📲 pickup '+ST.fmtDate(j.pickupFor)+'</span>');
   if(j.bonding)f.push('<span class="flag '+(j.bonding.extra>0?'warn':'ok')+'" title="Bonding: '+E(j.bonding.cells)+' load cells, '+E(j.bonding.gauges)+' gauges used, '+E(j.bonding.expected)+' needed'+(j.bonding.by?' · '+E(j.bonding.by):'')+'">🧷 '+E(j.bonding.gauges)+' gauges'+(j.bonding.extra>0?' (+'+E(j.bonding.extra)+' extra)':'')+'</span>');
+  {const o=orderOf(j);if(ST.isPart(o))f.push('<span class="flag warn" title="'+E(ST.lotsText(o))+'">📦 Part despatched: '+ST.lotsOf(o).length+' lot(s) sent · balance '+ST.balancePcs(o)+' pcs</span>');}
   if(j.billNo)f.push('<span class="flag ok">🧾 '+E(j.billNo)+'</span>');
   if(j.stage==='Dispatched'&&!j.lrNumber&&!isSelfJ(j))f.push('<span class="flag warn">🚚 L.R. no. not entered</span>');
   if(j.lrNumber)f.push('<span class="flag ok">L.R. '+E(j.lrNumber)+'</span>');
@@ -489,6 +498,9 @@ function actions(j,compact){const no=E(j.jobNo);const a=j.approvals||{};let h=''
     h+=B('','despatchNext','→ Next','Move to Despatched — enter the L.R. number there');}
   if(j.stage==='Dispatched'&&!j.lrNumber&&!isSelfJ(j))h+=B('lr','enterLR','🚚 L.R. no.','Enter the L.R. number — the customer gets the despatch WhatsApp');
   if(j.stage==='Dispatched'&&(j.lrNumber||isSelfJ(j))){h+=B('wa','resendDespatch','💬 Customer','Resend despatch WhatsApp');if(j.billNo)h+=B('bill','openBill','🧾','Bill / e-way bill');}
+  /* 1.30.0: part despatch + cancel the balance */
+  if(j.orderRef&&orderOf(j)&&j.stage!=='Dispatched'&&STAGE_IDX[j.stage]>=STAGE_IDX.Testing)h+=B('lr','partDespatch','📦½ Part despatch','Send part of this order now with its own L.R. number — the balance stays here (back to Order Received)');
+  if(ST.isPart(orderOf(j))&&j.stage!=='Dispatched')h+=B('bk','cancelBal','✖ Balance','Cancel the balance — close the order with the lots already sent');
   if(!compact){h+=B('pr','printJob','🖨️','Print job card (same as order sheet)')+B('wa','waJob','💬','Send job details on WhatsApp')+B('ed','editJob','✏️','Edit job details');
     if(STAGE_IDX[j.stage]>=1&&j.stage!=='Dispatched')h+=B('bk','stepBack','↩','Move back one stage (needs approval)');}
   else h+=B('pr','printJob','🖨️','Print job card');
