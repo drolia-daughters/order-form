@@ -6,7 +6,7 @@ window.SENTIRE_SUPABASE_URL = 'https://phuducopbugeyvkzhvki.supabase.co';
 window.SENTIRE_SUPABASE_KEY = 'sb_publishable_oNoK_iC6LC20hATuJ_EspA_2uyPdrJm';
 
 // ---- Version shown on every page (change both lines when a new version goes live) ----
-window.SENTIRE_VERSION = '1.30.2';
+window.SENTIRE_VERSION = '1.31.0';
 window.SENTIRE_BUILD   = '8 Dec 2026';
 (function () {
   function show() {
@@ -25,3 +25,5 @@ window.SENTIRE_BUILD   = '8 Dec 2026';
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show); else show();
 })();
+// 1.31.0: every list shows at most 10 rows per page (pager.js)
+(function(){if(/login\.html$/.test(location.pathname))return;var s=document.createElement('script');s.src='pager.js?v='+window.SENTIRE_VERSION;document.head.appendChild(s);})();
