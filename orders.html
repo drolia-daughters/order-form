@@ -112,7 +112,7 @@ tbody td{padding:7px 10px;border-bottom:1px solid var(--border);color:var(--text
 </style>
 </head>
 <body>
-<div class="topbar"><div class="topbar-brand"><div class="icon">OS</div><h1>Order Sheet</h1><span>LIVE</span><div class="live-dot"></div></div><div class="tab-bar"><button class="tab-btn active" onclick="showView('form')">+ New Order</button><button class="tab-btn" onclick="showView('db')">Master Database</button><button class="tab-btn" onclick="showView('pay')" data-tip="Credit payments: reminders and escalation">💰 Payments<span class="pay-count" id="payCount"></span></button></div></div>
+<div class="topbar"><div class="topbar-brand"><div class="icon">OS</div><h1>Order Sheet</h1><span>LIVE</span><div class="live-dot"></div></div><div class="tab-bar"><button class="tab-btn active" onclick="showView('db')">Master Database</button><button class="tab-btn" onclick="showView('form')">+ New Order</button><button class="tab-btn" onclick="showView('pay')" data-tip="Credit payments: reminders and escalation">💰 Payments<span class="pay-count" id="payCount"></span></button></div></div>
 
 
 <div class="main">
@@ -696,7 +696,7 @@ async function markPaid(ri){const o=gdb()[ri];if(!o)return;if(!(await ST.paidDia
 function exportCSV(){const db=gdb();if(!db.length)return alert('No data.');const h=['Order No','Date','Delivery Date','Status','DOD','Payment Mode','Credit Days','Party','Client Email','Client Phone','Location','Items','Loadcell','Qty','Capacity','Wire','Laser/Logo','Prod Remarks','Transporter','Tr Email','Tr Phone','LR No','Boxes','Weight (kg)','Bill No','Bill Total','Tracking','Remarks','Wiring','Packing','Testing','Reminders Sent','Escalated','Paid'];const k=['orderNo','date','deliveryDate','status','dod','paymentMode','creditDays','partyName','clientEmail','clientPhone','location','itemsText','loadcellType','quantity','capacity','wire','laserLogo','productionRemarks','transporterName','transporterEmail','transporterPhone','lrNumber','boxes','weight','billNo','billTotal','trackingLink','orderRemarks','wiringBy','packingBy','testingBy','reminders','escalatedAt','paymentDone'];let csv=h.join(',')+'\n';db.forEach(o=>{if(!o.itemsText)o.itemsText=ST.itemsSummary(ST.items(o)).itemsText;csv+=k.map(key=>{let val=o[key];if(key==='reminders')val=(val||[]).length;if(val===true)val='Yes';if(val==null||val===false)val='';return '"'+String(val).replace(/"/g,'""')+'"';}).join(',')+'\n';});const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='orders_'+new Date().toISOString().slice(0,10)+'.csv';a.click();}
 function showView(v){const tabs=document.querySelectorAll('.tab-btn');tabs.forEach(b=>b.classList.remove('active'));
   document.getElementById('formView').classList.toggle('hidden',v!=='form');document.getElementById('dbView').classList.toggle('visible',v==='db');document.getElementById('payView').classList.toggle('visible',v==='pay');
-  tabs[v==='form'?0:v==='db'?1:2].classList.add('active');if(v==='db')renderDB();if(v==='pay'){renderDB();renderPay();}}
+  tabs[v==='db'?0:v==='form'?1:2].classList.add('active');if(v==='db')renderDB();if(v==='pay'){renderDB();renderPay();}}
 function showToast(t){const id=t==='success'?'toastSuccess':t==='error'?'toastError':t==='despatch'?'toastDespatch':'toastWarn';const el=document.getElementById(id);el.classList.add('show');setTimeout(()=>el.classList.remove('show'),3000);}
 init();
 </script>
@@ -751,5 +751,6 @@ function viewOrder(ri){const o=gdb()[ri];if(!o)return;const E=ST.esc;
   document.getElementById('ov').classList.add('open');}
 function closeView(){document.getElementById('ov').classList.remove('open');}
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeView();});
+try{showView('db');}catch(e){}
 </script>
 </body></html>

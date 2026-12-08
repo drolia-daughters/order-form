@@ -61,16 +61,16 @@ input:disabled,select:disabled{opacity:.55;cursor:not-allowed;}
 </head>
 <body>
 <div class="topbar"><div class="topbar-brand"><div class="icon">FP</div><h1>Factory Production</h1><span>PHASE 3</span></div>
-<div class="tab-bar"><button class="tab-btn active" onclick="showV('dash')">Dashboard</button><button class="tab-btn" onclick="showV('board')">Master Board</button><button class="tab-btn" onclick="showV('jobs')">All Jobs</button><button class="tab-btn" onclick="showV('add')">+ New Job</button></div></div>
+<div class="tab-bar"><button class="tab-btn active" onclick="showV('board')">Master Board</button><button class="tab-btn" onclick="showV('dash')">Dashboard</button><button class="tab-btn" onclick="showV('jobs')">All Jobs</button><button class="tab-btn" onclick="showV('add')">+ New Job</button></div></div>
 <div class="main">
 <div class="flow">Flow: <b>Received → Bonding / Assembly → Testing → Laser</b> (<i>🔐 Laser approval, then Laser done</i>) → <b>Packing</b> → <b>Ready</b> (📦 boxes &amp; weight → 📲 pickup WhatsApp to transporter, before 2 PM) → 🧾 Bill &amp; E-way bill → L.R. → 📦 <b>Dispatched</b> + WhatsApp to customer. &nbsp;Approvals: Admin, Sub Admin or Authorised person (set up in Masters).</div>
 <div class="banner" id="pickupBanner"></div>
 <div class="apv-banner" id="apvBanner"></div>
 
-<div class="view active" id="v_dash"><h2 style="margin-bottom:16px;">Production Dashboard</h2><div class="stats-row" id="dStats"></div>
+<div class="view" id="v_dash"><h2 style="margin-bottom:16px;">Production Dashboard</h2><div class="stats-row" id="dStats"></div>
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;"><div class="card"><h3 style="margin-bottom:12px;">Stage Distribution</h3><div id="stgDist"></div></div><div class="card"><h3 style="margin-bottom:12px;">Waiting for approval / action</h3><div id="waitList"></div><h3 style="margin:16px 0 12px;">Overdue / Urgent</h3><div id="urgList"></div></div></div></div>
 
-<div class="view" id="v_board"><div class="toolbar"><h2>Master Board</h2><span class="sp"></span><button class="btn pr-btn" onclick="printJobList(true)">🖨️ Print Master Board</button><button class="btn wa-btn" onclick="waJobList(true)">💬 WhatsApp Summary</button></div><div class="board-row" id="bRow"></div></div>
+<div class="view active" id="v_board"><div class="toolbar"><h2>Master Board</h2><span class="sp"></span><button class="btn pr-btn" onclick="printJobList(true)">🖨️ Print Master Board</button><button class="btn wa-btn" onclick="waJobList(true)">💬 WhatsApp Summary</button></div><div class="board-row" id="bRow"></div></div>
 
 <div class="view" id="v_jobs"><h2 style="margin-bottom:16px;">All Production Jobs</h2>
 <div class="toolbar"><input type="text" id="jSrch" placeholder="Search party, job, order, type..." oninput="renderJobs()" style="max-width:260px;"><select id="jFilt" onchange="renderJobs()" style="max-width:180px;"><option value="">All Stages</option></select><span class="sp"></span><button class="btn pr-btn" data-tip="Print the jobs shown below" onclick="printJobList()">🖨️ Print List</button><button class="btn wa-btn" data-tip="Send the jobs shown below on WhatsApp" onclick="waJobList()">💬 WhatsApp List</button><button class="btn btn-ghost" onclick="exportJobsCSV()">↓ CSV</button></div>
@@ -108,7 +108,7 @@ const STAGE_IDX=Object.fromEntries(STAGES.map((x,i)=>[x,i]));
 const SL=s=>s==='Bonding'?'Bonding / Assembly':s;
 const STAGE_CLR={Received:'#60a5fa',Bonding:'#a855f7',Wiring:'#f59e0b',Testing:'#06b6d4',Laser:'#ec4899',Packing:'#22c55e',Ready:'#10b981',Dispatched:'#666'};
 document.getElementById('jFilt').innerHTML='<option value="">All Stages</option>'+STAGES.map(x=>`<option value="${x}">${SL(x)}</option>`).join('');
-function showV(v){document.querySelectorAll('.view').forEach(e=>e.classList.remove('active'));document.getElementById('v_'+v).classList.add('active');const map={dash:0,board:1,jobs:2,add:3};document.querySelectorAll('.tab-btn').forEach((b,i)=>b.classList.toggle('active',i===map[v]));if(v==='dash')renderDash();if(v==='board')renderBoard();if(v==='jobs')renderJobs();}
+function showV(v){document.querySelectorAll('.view').forEach(e=>e.classList.remove('active'));document.getElementById('v_'+v).classList.add('active');const map={board:0,dash:1,jobs:2,add:3};document.querySelectorAll('.tab-btn').forEach((b,i)=>b.classList.toggle('active',i===map[v]));if(v==='dash')renderDash();if(v==='board')renderBoard();if(v==='jobs')renderJobs();}
 function toast(m,ms){const t=document.getElementById('toast');t.textContent=m||'✓ Saved';t.classList.add('show');clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove('show'),ms||2600);}
 function genJobNo(){const jobs=g(JK);let mx=0;jobs.forEach(j=>{const m=j.jobNo?.match(/(\d+)$/);if(m){const n=parseInt(m[1]);if(n>mx)mx=n;}});return 'JOB-'+(mx+1).toString().padStart(4,'0');}
 const getJob=no=>g(JK).find(j=>j.jobNo===no);
@@ -610,7 +610,7 @@ function advanceAlert(){
     hold.forEach(x=>mutate(x.j.jobNo,y=>{y.laserHold={by,at:new Date().toISOString(),adv:x.ac.adv||0};hist(y,y.stage,'Laser NOT approved — advance not received (held by '+by+')');}));
     toast('✖ Laser NOT approved — '+hold.length+' job(s) kept on hold');refreshAll();}).catch(()=>{});
 }
-renderDash();renderBanners();advanceAlert();
+renderDash();renderBanners();advanceAlert();showV('board');
 </script>
 <script src="voice_engine.js"></script>
 <style>

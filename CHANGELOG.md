@@ -2,6 +2,7 @@
 
 | Version | Date | What changed |
 |---|---|---|
+| 1.30.2 | 8 Dec 2026 | Orders opens on Master Database (first tab), + New Order is the second tab. Factory Production opens on Master Board (first tab), Dashboard second |
 | 1.30.1 | 8 Dec 2026 | Orders: the yellow ½ button no longer shows on every despatched order. To change an old despatch into a part despatch, open the order with 👁 and press "📦½ Only part was sent" |
 | 1.30.0 | 8 Dec 2026 | PART DESPATCH: one order can go in 2–3 lots, each with its own L.R. number, date and pieces. Sending less than the balance keeps the order open ("📦 Part despatched · balance N pcs", new "balance pending" count) and puts its job back to "Received" on the Factory board until the full order is sent. Buttons: 📦½ Part despatch (Orders + Factory board), ✖ Cancel balance (closes the order with the lots sent), ½ on a despatched order to change it into a part despatch. L.R. and DOD columns list every lot; the order view shows a Despatch lots table; the customer WhatsApp shows the pieces sent and the balance |
 | 1.29.1 | 7 Dec 2026 | Factory Production: a despatched job leaves the main board 24 hours after despatch (it stays in the All Jobs list). Orders: despatched orders with no L.R. number show "🚚 L.R. details pending" in Status, "Pending" in the L.R. column, and a new "L.R. pending" count at the top (self pickup not counted) |
