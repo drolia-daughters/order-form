@@ -335,8 +335,9 @@ function ourGstin(){try{const c=JSON.parse(localStorage.getItem('st_company'))||
 const SAL_SHOW=10;let salOpen=false;
 function invKey(e){const v=String(e.invoiceNo||e.ref||'');const m=v.match(/(\d+)\s*\/\s*(\d{2})\s*-\s*(\d{2})/);if(m)return (+m[2])*1e6+(+m[1]);const n=v.match(/(\d+)/);return n?+n[1]:0;}
 /* 1.28.0 Sales qty: from the bill's own items (read from the bill), else from its linked order. q=null when not known yet. */
+// 1.32.1 (owner's rule): qty sold comes ONLY from the sales bill (e-invoice) itself — never from the order sheet.
+// A bill whose qty was not read shows "—" (use "Read qty" to read it from the bill).
 function saleQty(e){if(Array.isArray(e.items)&&e.items.length)return {q:e.items.reduce((a,it)=>a+(+it.qty||0),0),items:e.items,from:'bill'};
-  if(e.orderNo&&window.ST){const o=ST.findOrder(e.orderNo);if(o){const its=ST.items(o).map(i=>({product:[i.type,i.wire].filter(Boolean).join(' ').toUpperCase(),qty:+i.qty||0}));return {q:its.reduce((a,i)=>a+i.qty,0),items:its,from:'order'};}}
   return {q:null,items:[],from:''};}
 async function readSaleQty(){if(!window.InvoiceEngine){alert('Bill reader not loaded.');return;}const msg=document.getElementById('sqMsg');
   const todo=g(FK).filter(e=>e.kind==='sale'&&!(Array.isArray(e.items)&&e.items.length)&&e.pdfPath);if(!todo.length){msg.textContent='All saved bills already have their qty.';return;}

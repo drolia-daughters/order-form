@@ -325,14 +325,14 @@ function refreshStats(){
   let rs={};try{rs=JSON.parse(localStorage.getItem('rem_summary'))||{};}catch(e){}
   const chase=window.ST?orders.map(o=>ST.payInfo(o)).filter(x=>x.action==='remind'||x.action==='escalate').length:0;
   // 1.32.0: this month's sales by group (DLC / ALC / DS / AS) — from the sales bills in Accounts.
-  // A bill line belongs to a group by the first part of its item name (DLC-A16 → DLC, AS-O → AS);
-  // a bill whose qty was not read falls back to its order's items (same rule as Accounts → Sales).
+  // A bill line belongs to a group by the first part of its item name (DLC-A16 → DLC, AS-O → AS).
+  // 1.32.1 (owner's rule): ONLY the posted sales bill (e-invoice) counts as sales — never the order sheet
+  // (an order for 100 pcs that is billed for 75 is a sale of 75).
   const SG=['DLC','ALC','DS','AS'],sg={},nowD=new Date(),ymL=nowD.getFullYear()+'-'+String(nowD.getMonth()+1).padStart(2,'0');
   SG.forEach(g=>sg[g]={pcs:0,bills:new Set(),rows:[]});
   const grpOf=p=>{const w=String(p||'').toUpperCase().trim().split(/[\s\-]+/)[0];return SG.includes(w)?w:null;};
   load('fin_entries').filter(e=>e.kind==='sale'&&String(e.date||'').startsWith(ymL)).forEach(e=>{
-    let its=Array.isArray(e.items)&&e.items.length?e.items:[];
-    if(!its.length&&e.orderNo&&window.ST&&ST.findOrder){const o=ST.findOrder(e.orderNo);if(o)its=ST.items(o).map(i=>({product:[i.type,i.wire].filter(Boolean).join(' ').toUpperCase(),qty:+i.qty||0}));}
+    const its=Array.isArray(e.items)&&e.items.length?e.items:[];
     its.forEach(it=>{const g=grpOf(it.product);if(!g)return;const q=+it.qty||0;sg[g].pcs+=q;sg[g].bills.add(e.id||e.invoiceNo);
       sg[g].rows.push({d:e.date||'',c:[fd(e.date),e.invoiceNo||e.ref||'—',e.party||'',it.product||'',q]});});});
   const monTxt=nowD.toLocaleString('en-IN',{month:'short',year:'numeric'});
