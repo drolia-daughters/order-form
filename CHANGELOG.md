@@ -2,6 +2,7 @@
 
 | Version | Date | What changed |
 |---|---|---|
+| 1.32.2 | 10 Dec 2026 | Main Page sales cards count only bills whose number starts with GST (real tax invoices); PI / proforma bills are left out. Data fix the same day: cancelled bill GST0545/26-27 removed from Sales; order ORD-2026-0024 and job JOB-0023 now point to GST0547/26-27 |
 | 1.32.1 | 10 Dec 2026 | Sales qty counts ONLY the posted sales bill (e-invoice), never the order sheet — on the Main Page sales cards and in Accounts → Sales (an order for 100 pcs billed for 75 is a sale of 75). A bill whose qty was not read shows "—" until it is read |
 | 1.32.0 | 10 Dec 2026 | Main Page: four new cards at the top — DLC, ALC, DS and AS sales for the current month (pcs + number of bills), counted from the sales bills in Accounts by the first part of the item name (DLC-A16 → DLC, AS-O → AS); click a card to see the bills behind it. Resets by itself each new month |
 | 1.31.0 | 8 Dec 2026 | Orders → Master Database: orders listed by order date, newest first, with a 📅 From / To calendar (✕ shows all). Every list on every page now shows at most 10 rows, with ◀ Prev · Page x of y · Next ▶ under it (pager.js; printing still prints all rows) |

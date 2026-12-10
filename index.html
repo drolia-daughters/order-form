@@ -331,7 +331,8 @@ function refreshStats(){
   const SG=['DLC','ALC','DS','AS'],sg={},nowD=new Date(),ymL=nowD.getFullYear()+'-'+String(nowD.getMonth()+1).padStart(2,'0');
   SG.forEach(g=>sg[g]={pcs:0,bills:new Set(),rows:[]});
   const grpOf=p=>{const w=String(p||'').toUpperCase().trim().split(/[\s\-]+/)[0];return SG.includes(w)?w:null;};
-  load('fin_entries').filter(e=>e.kind==='sale'&&String(e.date||'').startsWith(ymL)).forEach(e=>{
+  // 1.32.2 (owner's rule): only real tax invoices count — bill number must start with "GST" (PI / proforma bills are not sales)
+  load('fin_entries').filter(e=>e.kind==='sale'&&String(e.date||'').startsWith(ymL)&&/^GST/i.test(String(e.invoiceNo||e.ref||'').trim())).forEach(e=>{
     const its=Array.isArray(e.items)&&e.items.length?e.items:[];
     its.forEach(it=>{const g=grpOf(it.product);if(!g)return;const q=+it.qty||0;sg[g].pcs+=q;sg[g].bills.add(e.id||e.invoiceNo);
       sg[g].rows.push({d:e.date||'',c:[fd(e.date),e.invoiceNo||e.ref||'—',e.party||'',it.product||'',q]});});});
