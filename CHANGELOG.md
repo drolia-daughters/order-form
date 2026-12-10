@@ -2,6 +2,7 @@
 
 | Version | Date | What changed |
 |---|---|---|
+| 1.32.0 | 10 Dec 2026 | Main Page: four new cards at the top — DLC, ALC, DS and AS sales for the current month (pcs + number of bills), counted from the sales bills in Accounts by the first part of the item name (DLC-A16 → DLC, AS-O → AS); click a card to see the bills behind it. Resets by itself each new month |
 | 1.31.0 | 8 Dec 2026 | Orders → Master Database: orders listed by order date, newest first, with a 📅 From / To calendar (✕ shows all). Every list on every page now shows at most 10 rows, with ◀ Prev · Page x of y · Next ▶ under it (pager.js; printing still prints all rows) |
 | 1.30.2 | 8 Dec 2026 | Orders opens on Master Database (first tab), + New Order is the second tab. Factory Production opens on Master Board (first tab), Dashboard second |
 | 1.30.1 | 8 Dec 2026 | Orders: the yellow ½ button no longer shows on every despatched order. To change an old despatch into a part despatch, open the order with 👁 and press "📦½ Only part was sent" |
