@@ -2,6 +2,7 @@
 
 | Version | Date | What changed |
 |---|---|---|
+| 1.32.4 | 11 Dec 2026 | Voice commands switched ON for a 30-minute look (🎤 mic button bottom-left of each page, or Spacebar). To be switched off again in 1.32.5 |
 | 1.32.3 | 11 Dec 2026 | Security: added a .gitignore so .env files and secret keys can never be saved to GitHub. Checked all 212 versions of the code: no secret keys found (only the public Supabase publishable key, which is meant to be public) |
 | 1.32.2 | 10 Dec 2026 | Main Page sales cards count only bills whose number starts with GST (real tax invoices); PI / proforma bills are left out. Data fix the same day: cancelled bill GST0545/26-27 removed from Sales; order ORD-2026-0024 and job JOB-0023 now point to GST0547/26-27 |
 | 1.32.1 | 10 Dec 2026 | Sales qty counts ONLY the posted sales bill (e-invoice), never the order sheet — on the Main Page sales cards and in Accounts → Sales (an order for 100 pcs billed for 75 is a sale of 75). A bill whose qty was not read shows "—" until it is read |
