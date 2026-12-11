@@ -1,0 +1,14 @@
+# Sentire Command Center - files that must never be saved to GitHub
+# Secret keys (for example Supabase sb_secret_...) go in .env files on your own PC only.
+.env
+.env.*
+*.env
+secrets/
+*.pem
+*.key
+# Windows / editor clutter
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+node_modules/
