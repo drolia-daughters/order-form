@@ -124,7 +124,7 @@ let tab='over',P=null;
 function clientNames(){const s=new Set(Object.keys(get('ordersheet_client_contacts',{})));(get('ordersheet_parties',[])||[]).forEach(n=>s.add(n));get(K.fin,[]).forEach(e=>{if(e.kind==='sale'&&e.party)s.add(e.party);});get(K.open,[]).forEach(o=>{if(o.side==='recv'&&!o.off)s.add(o.party);});return [...s].filter(Boolean);}
 function vendorNames(){const s=new Set(Object.keys(get('ordersheet_vendors',{})));get(K.fin,[]).forEach(e=>{if(e.kind==='purchase'&&e.party)s.add(e.party);});get(K.open,[]).forEach(o=>{if(o.side==='pay'&&!o.off)s.add(o.party);});return [...s].filter(Boolean);}
 function ctx(){return {rules:get(K.rules,{}),clients:clientNames(),vendors:vendorNames()};}
-function picture(){return F.position({fin:get(K.fin,[]),txns:get(K.txns,[]),opening:get(K.open,[]),accounts:get(K.accts,{}),items:get('inv_items',[]),clients:get('ordersheet_client_contacts',{}),today:today()});}
+function picture(){return F.position({fin:get(K.fin,[]).concat(get('sfin_private_exp',[])),txns:get(K.txns,[]),opening:get(K.open,[]),accounts:get(K.accts,{}),items:get('inv_items',[]),clients:get('ordersheet_client_contacts',{}),today:today()});}
 
 /* ───────── screen ───────── */
 function show(t){tab=t;render();}

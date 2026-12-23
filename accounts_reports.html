@@ -158,22 +158,30 @@ const FK='fin_entries';let editId=null;let entryType='income';
 function openPurchase(){try{if(window.top!==window&&typeof window.top.go==='function'){window.top.go('purchase');return;}}catch(e){}location.href='purchase.html';}
 (function(){const A=window.SentireAuth;if(!A||!A.enabled)return;A.ready.then(()=>{if(!A.can('purchase.html')){const b=document.getElementById('grnTab');if(b)b.remove();}});})();
 const g=k=>{try{return JSON.parse(localStorage.getItem(k))||[];}catch{return[];}};const s=(k,d)=>localStorage.setItem(k,JSON.stringify(d));
+// v1.34.0: personal / owner expenses live in a private Admin-only list (sfin_private_exp). Staff logins can never read or change it.
+const PK='sfin_private_exp',PRIV_CATS=['Renovation Expenses','Personal Expenses','Personal Expenses (A)'];
+function canPriv(){const A=window.SentireAuth;return !A||!A.enabled||!!A.isSecurityAdmin();}
+function isPriv(c){return PRIV_CATS.indexOf(c)>=0;}
+function allFin(){return canPriv()?g(FK).concat(g(PK)):g(FK);}
+function hidePrivCats(){if(canPriv())return;['ef_cat','expCat'].forEach(id=>{const el=document.getElementById(id);if(el)[...el.options].forEach(o=>{if(isPriv(o.value))o.remove();});});}
 function showV(v){document.querySelectorAll('.view').forEach(e=>e.classList.remove('active'));const _el=document.getElementById('v_'+v);if(_el)_el.classList.add('active');document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('active',b.dataset.v===v));
-if(v==='dash')renderDash();if(v==='income')renderIncome();if(v==='expense')renderExpenses();if(v==='sales')renderSales();if(v==='purchase')renderPurchase();if(v==='invoices')renderInbox();if(v==='receivable')renderReceivables();if(v==='receipts')rcInit();if(v==='add'){if(!editId)document.getElementById('ef_date').value=localToday();fillPaidFrom();}}
+if(v==='dash')renderDash();if(v==='income')renderIncome();if(v==='expense')renderExpenses();if(v==='sales')renderSales();if(v==='purchase')renderPurchase();if(v==='invoices')renderInbox();if(v==='receivable')renderReceivables();if(v==='receipts')rcInit();if(v==='add'){hidePrivCats();if(!editId)document.getElementById('ef_date').value=localToday();fillPaidFrom();}}
 function toast(m){const t=document.getElementById('toast');t.textContent=m||'✓ Saved';t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2500);}
 function setType(t){entryType=t;document.getElementById('ef_type').value=t;document.getElementById('typeInc').style.opacity=t==='income'?'1':'0.4';document.getElementById('typeExp').style.opacity=t==='expense'?'1':'0.4';document.getElementById('catGroup').style.display=t==='expense'?'flex':'none';document.getElementById('paidGroup').style.display=t==='expense'?'flex':'none';}
 
-function saveEntry(e){e.preventDefault();const entries=g(FK);
+function saveEntry(e){e.preventDefault();
 const entry={id:editId||Date.now().toString(36)+Math.random().toString(36).slice(2,5),type:document.getElementById('ef_type').value,date:document.getElementById('ef_date').value,amount:parseFloat(document.getElementById('ef_amount').value)||0,party:document.getElementById('ef_party').value,desc:document.getElementById('ef_desc').value,category:entryType==='expense'?document.getElementById('ef_cat').value:'Sales',mode:document.getElementById('ef_mode').value,ref:document.getElementById('ef_ref').value,status:document.getElementById('ef_status').value,notes:document.getElementById('ef_notes').value,paidFrom:entryType==='expense'?document.getElementById('ef_paidfrom').value.trim():''};
-if(editId){const idx=entries.findIndex(e=>e.id===editId);if(idx>=0)entries[idx]=Object.assign({},entries[idx],entry);editId=null;}else entries.push(entry);
-s(FK,entries);resetEF();toast();showV(entry.type==='income'?'income':'expense');}
+const priv=entry.type==='expense'&&isPriv(entry.category);if(priv&&!canPriv()){alert('Only the Admin can save personal expenses.');return;}
+const pub=g(FK),pv=canPriv()?g(PK):[];let old=null;
+if(editId){let i=pub.findIndex(x=>x.id===editId);if(i>=0)old=pub.splice(i,1)[0];else{i=pv.findIndex(x=>x.id===editId);if(i>=0)old=pv.splice(i,1)[0];}editId=null;}
+const rec=old?Object.assign({},old,entry):entry;(priv?pv:pub).push(rec);s(FK,pub);if(canPriv())s(PK,pv);resetEF();toast();showV(entry.type==='income'?'income':'expense');}
 function resetEF(){document.getElementById('entryForm').reset();editId=null;document.getElementById('ef_date').value=localToday();document.getElementById('efBtn').textContent='+ Add Entry';}
-function editEntry(id){const entries=g(FK),e=entries.find(x=>x.id===id);if(!e)return;editId=id;setType(e.type);
+function editEntry(id){const entries=allFin(),e=entries.find(x=>x.id===id);if(!e)return;editId=id;setType(e.type);
 document.getElementById('ef_date').value=e.date;document.getElementById('ef_amount').value=e.amount;document.getElementById('ef_party').value=e.party;document.getElementById('ef_desc').value=e.desc||'';if(e.type==='expense')keepOpt('ef_cat',e.category||'Misc');keepOpt('ef_mode',e.mode||'Bank Transfer');document.getElementById('ef_paidfrom').value=e.paidFrom||'';document.getElementById('ef_ref').value=e.ref||'';document.getElementById('ef_status').value=e.status||'Paid';document.getElementById('ef_notes').value=e.notes||'';document.getElementById('efBtn').textContent='✓ Update';showV('add');}
 // v1.33.0: if an entry's account or payment mode is not in the list, add it so Edit keeps it
 function keepOpt(selId,val){const el=document.getElementById(selId);if(val&&![...el.options].some(o=>o.value===val)){const o=document.createElement('option');o.textContent=val;el.appendChild(o);}el.value=val;}
-function fillPaidFrom(){const dl=document.getElementById('dlPaidFrom');if(!dl)return;const set=new Set(g(FK).map(e=>e.paidFrom).filter(Boolean));dl.innerHTML=[...set].sort().map(v=>`<option value="${v.replace(/"/g,'&quot;')}">`).join('');}
-function delEntry(id){if(!confirm('Delete?'))return;s(FK,g(FK).filter(e=>e.id!==id));toast('✓ Deleted');renderIncome();renderExpenses();renderSales();renderPurchase();}
+function fillPaidFrom(){const dl=document.getElementById('dlPaidFrom');if(!dl)return;const set=new Set(allFin().map(e=>e.paidFrom).filter(Boolean));dl.innerHTML=[...set].sort().map(v=>`<option value="${v.replace(/"/g,'&quot;')}">`).join('');}
+function delEntry(id){if(!confirm('Delete?'))return;s(FK,g(FK).filter(e=>e.id!==id));if(canPriv())s(PK,g(PK).filter(e=>e.id!==id));toast('✓ Deleted');renderIncome();renderExpenses();renderSales();renderPurchase();}
 async function markPaid(id){{const e0=g(FK).find(x=>x.id===id);if(!e0)return;if(e0.type==='income'&&!(await ST.paidDialog({party:e0.party,bill:e0.invoiceNo||e0.ref||'',orderNo:e0.orderNo||'',amount:+e0.total||+e0.amount||0})))return;}
   const entries=g(FK),e=entries.find(x=>x.id===id);if(e){e.status='Paid';s(FK,entries);
   // A bill made in Factory Production is linked to its order: mark the order paid too, so reminders stop
@@ -184,14 +192,14 @@ function renderIncome(){const entries=g(FK).filter(e=>e.type==='income'),srch=(d
 const fl=entries.filter(e=>!srch||((e.party+e.desc+e.ref).toLowerCase().includes(srch)));
 document.getElementById('incBody').innerHTML=fl.slice().reverse().map(e=>`<tr><td style="font-family:var(--mono);font-size:10px;">${e.date}</td><td><strong>${e.party}</strong></td><td>${e.desc||'—'}</td><td style="font-family:var(--mono);">${e.ref||'—'}</td><td style="font-family:var(--mono);font-weight:700;color:var(--green);">₹${e.amount.toLocaleString()}</td><td>${e.mode||'—'}</td><td><span class="tag" style="background:${e.status==='Paid'?'var(--green-dim)':'rgba(245,158,11,0.12)'};color:${e.status==='Paid'?'var(--green)':'var(--orange)'};">${e.status}</span></td><td><button class="act-btn" style="background:rgba(245,158,11,0.1);color:var(--orange);border-color:rgba(245,158,11,0.3);" onclick="editEntry('${e.id}')">✏️</button><button class="act-btn" style="background:rgba(239,68,68,0.08);color:var(--red);border-color:rgba(239,68,68,0.2);" onclick="delEntry('${e.id}')">🗑</button></td></tr>`).join('');}
 
-function renderExpenses(){const entries=g(FK).filter(e=>e.type==='expense'),srch=(document.getElementById('expSrch')?.value||'').toLowerCase(),cat=document.getElementById('expCat')?.value||'';
+function renderExpenses(){hidePrivCats();const entries=allFin().filter(e=>e.type==='expense'),srch=(document.getElementById('expSrch')?.value||'').toLowerCase(),cat=document.getElementById('expCat')?.value||'';
 const fl=entries.filter(e=>{if(srch&&!((e.party+e.desc+e.category).toLowerCase().includes(srch)))return false;if(cat&&e.category!==cat)return false;return true;});
 document.getElementById('expBody').innerHTML=fl.slice().reverse().map(e=>`<tr><td style="font-family:var(--mono);font-size:10px;">${e.date}</td><td><span class="tag" style="background:rgba(168,85,247,0.12);color:var(--purple);">${e.category}</span></td><td>${e.desc||'—'}</td><td>${e.party||'—'}</td><td style="font-family:var(--mono);font-weight:700;color:var(--red);">₹${e.amount.toLocaleString()}</td><td>${e.mode||'—'}</td><td>${e.paidFrom||'—'}</td><td style="font-family:var(--mono);font-size:10px;">${e.ref||'—'}</td><td><button class="act-btn" style="background:rgba(245,158,11,0.1);color:var(--orange);border-color:rgba(245,158,11,0.3);" onclick="editEntry('${e.id}')">✏️</button><button class="act-btn" style="background:rgba(239,68,68,0.08);color:var(--red);border-color:rgba(239,68,68,0.2);" onclick="delEntry('${e.id}')">🗑</button></td></tr>`).join('');}
 
 function renderReceivables(){const entries=g(FK).filter(e=>e.type==='income'&&e.status!=='Paid');const today=new Date();
 document.getElementById('recBody').innerHTML=entries.length?entries.map(e=>{const days=Math.floor((today-new Date(e.date))/86400000);return `<tr><td style="font-family:var(--mono);font-size:10px;">${e.date}</td><td><strong>${e.party}</strong></td><td style="font-family:var(--mono);">${e.ref||'—'}</td><td style="font-family:var(--mono);font-weight:700;">₹${e.amount.toLocaleString()}</td><td><span class="tag" style="background:rgba(245,158,11,0.12);color:var(--orange);">${e.status}</span></td><td style="font-family:var(--mono);${days>30?'color:var(--red);font-weight:700;':''}">${days} days</td><td><button class="act-btn" style="background:var(--green-dim);color:var(--green);border-color:rgba(34,197,94,0.3);" onclick="markPaid('${e.id}')">✓ Mark Paid</button></td></tr>`;}).join(''):'<tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:20px;">No pending receivables</td></tr>';}
 
-function renderDash(){const entries=g(FK);const income=entries.filter(e=>e.type==='income');const expenses=entries.filter(e=>e.type==='expense');
+function renderDash(){const entries=allFin();const income=entries.filter(e=>e.type==='income');const expenses=entries.filter(e=>e.type==='expense');
 const totalInc=income.reduce((a,e)=>a+e.amount,0);const totalExp=expenses.reduce((a,e)=>a+e.amount,0);const profit=totalInc-totalExp;
 const pending=income.filter(e=>e.status!=='Paid').reduce((a,e)=>a+e.amount,0);
 const thisMonth=new Date().toISOString().slice(0,7);const monthInc=income.filter(e=>e.date?.startsWith(thisMonth)).reduce((a,e)=>a+e.amount,0);const monthExp=expenses.filter(e=>e.date?.startsWith(thisMonth)).reduce((a,e)=>a+e.amount,0);
@@ -204,7 +212,7 @@ const catTotals={};expenses.forEach(e=>{catTotals[e.category||'Misc']=(catTotals
 document.getElementById('topExpenses').innerHTML=sorted.length?sorted.map(([c,v])=>`<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--border);font-size:12px;"><span>${c}</span><span style="font-family:var(--mono);font-weight:600;color:var(--red);">₹${v.toLocaleString()}</span></div>`).join(''):'<p style="color:var(--text-muted);">No expenses yet</p>';}
 
 function genReport(){const from=document.getElementById('rpt_from').value;const to=document.getElementById('rpt_to').value;
-const entries=g(FK).filter(e=>{if(from&&e.date<from)return false;if(to&&e.date>to)return false;return true;});
+const entries=allFin().filter(e=>{if(from&&e.date<from)return false;if(to&&e.date>to)return false;return true;});
 const income=entries.filter(e=>e.type==='income');const expenses=entries.filter(e=>e.type==='expense');
 const totalInc=income.reduce((a,e)=>a+e.amount,0);const totalExp=expenses.reduce((a,e)=>a+e.amount,0);
 const catTotals={};expenses.forEach(e=>{catTotals[e.category||'Misc']=(catTotals[e.category||'Misc']||0)+e.amount;});
@@ -218,7 +226,7 @@ html+=`</div>`;
 html+=`<div class="report-card"><h3 style="margin-bottom:8px;">Summary</h3><div style="font-size:13px;line-height:2;color:var(--text-dim);">Total Transactions: ${entries.length} · Income entries: ${income.length} · Expense entries: ${expenses.length}<br>Avg Income/entry: ₹${income.length?Math.round(totalInc/income.length).toLocaleString():'0'} · Avg Expense/entry: ₹${expenses.length?Math.round(totalExp/expenses.length).toLocaleString():'0'}</div></div>`;
 document.getElementById('reportOutput').innerHTML=html;}
 
-function exportReport(){const entries=g(FK);if(!entries.length)return alert('No entries.');
+function exportReport(){const entries=allFin();if(!entries.length)return alert('No entries.');
 let csv='Date,Type,Party,Description,Category,Amount,Mode,Reference,Status,Notes\n';
 entries.sort((a,b)=>a.date?.localeCompare(b.date)).forEach(e=>{csv+=[e.date,e.type,e.party,e.desc,e.category,e.amount,e.mode,e.ref,e.status,e.notes].map(v=>'"'+(v||'').toString().replace(/"/g,'""')+'"').join(',')+'\n';});
 const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='accounts_'+new Date().toISOString().slice(0,10)+'.csv';a.click();}
@@ -307,7 +315,7 @@ function renderImport(){const vis=impVisible();const esc=v=>String(v||'').replac
   <td>${r.type==='expense'?'<span class="tag" style="background:rgba(239,68,68,0.12);color:var(--red);">▼ Expense</span>':'<span class="tag" style="background:var(--green-dim);color:var(--green);">▲ Income</span>'}${r.dup?'<br><span style="font-size:9px;color:var(--orange);">already posted</span>':''}</td>
   <td class="narr">${esc(r.nar)}</td>
   <td><input type="text" value="${esc(r.party)}" onchange="impRows[${i}].party=this.value"></td>
-  <td>${r.type==='expense'?`<select onchange="impRows[${i}].category=this.value">${CATS.map(c=>`<option ${c===r.category?'selected':''}>${c}</option>`).join('')}</select>`:'Sales'}</td>
+  <td>${r.type==='expense'?`<select onchange="impRows[${i}].category=this.value">${CATS.filter(c=>canPriv()||!isPriv(c)).map(c=>`<option ${c===r.category?'selected':''}>${c}</option>`).join('')}</select>`:'Sales'}</td>
   <td style="font-family:var(--mono);font-weight:700;color:${r.type==='expense'?'var(--red)':'var(--green)'};text-align:right;">₹${r.amount.toLocaleString('en-IN',{minimumFractionDigits:2})}</td>
   <td style="font-size:11px;">${r.mode}</td></tr>`).join('');
   impSummary();}
@@ -320,11 +328,11 @@ function impToggleAll(on){impVisible().forEach(([r])=>{if(!r.dup)r.sel=on;});ren
 function impClear(){impRows=[];document.getElementById('impResult').style.display='none';}
 function impPostAll(){const picked=impVisible().map(([r])=>r).filter(r=>r.sel&&!r.dup);if(!picked.length)return;
   if(!confirm('Post '+picked.length+' entries from the '+impBankName+' statement?'))return;
-  const entries=g(FK);const rules=(()=>{try{return JSON.parse(localStorage.getItem(RULEK))||{};}catch{return{};}})();
-  picked.forEach(r=>{entries.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),type:r.type,date:r.date,amount:Math.round(r.amount*100)/100,party:r.party,desc:r.nar.slice(0,120),
+  const entries=g(FK),pvE=canPriv()?g(PK):[];const rules=(()=>{try{return JSON.parse(localStorage.getItem(RULEK))||{};}catch{return{};}})();
+  picked.forEach(r=>{(r.type==='expense'&&isPriv(r.category)&&canPriv()?pvE:entries).push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),type:r.type,date:r.date,amount:Math.round(r.amount*100)/100,party:r.party,desc:r.nar.slice(0,120),
     category:r.type==='expense'?r.category:'Sales',mode:r.mode,ref:r.ref&&!/^0+$/.test(r.ref)?r.ref:'',status:'Paid',notes:'Imported from '+impBankName+' statement',stmtKey:r.key,source:impBankName});
     if(r.type==='expense'&&r.party)rules[r.party.toLowerCase()]=r.category;});
-  s(FK,entries);localStorage.setItem(RULEK,JSON.stringify(rules));
+  s(FK,entries);if(canPriv())s(PK,pvE);localStorage.setItem(RULEK,JSON.stringify(rules));
   const ne=picked.filter(r=>r.type==='expense').length;impClear();toast('✓ Posted '+picked.length+' entries');showV(ne?'expense':'income');}
 
 /* ===== Sales / Purchase / Invoice Inbox (added 19 Nov 2026) ===== */
