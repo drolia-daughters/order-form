@@ -2,6 +2,7 @@
 
 | Version | Date | What changed |
 |---|---|---|
+| 1.33.0 | 24 Dec 2026 | Accounts → Expenses: new expense accounts (Renovation Expenses, Personal Expenses, Personal Expenses (A), Interest) in the form, the filter and bank import; new "Paid from" box (which account or person paid) with a Paid from column; Edit now keeps an entry's own account, payment mode, date and other details |
 | 1.32.5 | 11 Dec 2026 | Voice commands switched OFF again after the 30-minute look |
 | 1.32.4 | 11 Dec 2026 | Voice commands switched ON for a 30-minute look (🎤 mic button bottom-left of each page, or Spacebar). To be switched off again in 1.32.5 |
 | 1.32.3 | 11 Dec 2026 | Security: added a .gitignore so .env files and secret keys can never be saved to GitHub. Checked all 212 versions of the code: no secret keys found (only the public Supabase publishable key, which is meant to be public) |
