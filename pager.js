@@ -3,7 +3,7 @@
    Works on all pages by itself (loaded from auth_config.js). Item-entry tables inside forms and pop-ups are left alone.
    A table can opt out with data-nopage. Printing still prints every row. */
 (function () {
-  var PER = 10, state = new WeakMap(), busy = false;
+  var DEF = 10, state = new WeakMap(), busy = false;
   var css = document.createElement('style');
   css.textContent = 'tr.pg-hide{display:none!important}.st-pager{display:flex;gap:8px;align-items:center;justify-content:center;margin:10px 0 4px;font:600 12px/1 system-ui,sans-serif;color:#9fb3d1}' +
     '.st-pager button{padding:6px 12px;border-radius:6px;border:1px solid rgba(120,150,200,.35);background:rgba(59,130,246,.12);color:#93c5fd;cursor:pointer;font:600 12px system-ui,sans-serif}' +
@@ -40,6 +40,7 @@
     return p;
   }
   function apply(t) {
+    var PER = +t.getAttribute('data-perpage') || DEF;   // 1.34.1: a table can ask for more rows per page (Stock Items: 15)
     var rows = rowsOf(t), n = rows.length, st = state.get(t) || { page: 1, n: n };
     if (st.n !== n) { st.page = 1; st.n = n; }                // list changed (search / filter / new data) → back to page 1
     var pages = Math.max(1, Math.ceil(n / PER));
