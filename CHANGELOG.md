@@ -2,6 +2,7 @@
 
 | Version | Date | What changed |
 |---|---|---|
+| 1.34.3 | 24 Dec 2026 | Refresh (F5 / Ctrl+F5, or the app's own reload when new data comes in) keeps every list on the same page. Inventory also keeps its tab, search and filters after a refresh. Opening a screen fresh still starts at page 1 (Inventory on Stock Items) |
 | 1.34.2 | 24 Dec 2026 | Inventory opens on Stock Items; Dashboard moved to the second button |
 | 1.34.1 | 24 Dec 2026 | Inventory → Stock Items: 15 items per page (other lists stay at 10) and always sorted A to Z by item name |
 | 1.34.0 | 24 Dec 2026 | Security: personal / owner expenses (Renovation Expenses, Personal Expenses, Personal Expenses (A)) are kept in a private Admin-only list. Only the Admin and Sub Admin can see, add, change or delete them; staff logins never get them. Smart Finance counts them in the monthly expenses |

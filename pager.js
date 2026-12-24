@@ -1,9 +1,19 @@
-/* 1.31.0 — Sentire Command Center: never more than 10 rows on screen in any list.
+/* 1.31.0 (1.34.3: keeps the page through a refresh) — Sentire Command Center: never more than 10 rows on screen in any list.
    Every table with more than 10 rows gets "◀ Prev · Page 1 of 5 · Next ▶" under it.
    Works on all pages by itself (loaded from auth_config.js). Item-entry tables inside forms and pop-ups are left alone.
    A table can opt out with data-nopage. Printing still prints every row. */
 (function () {
   var DEF = 10, state = new WeakMap(), busy = false;
+  // 1.34.3: remember the page of each list in this browser tab, so a refresh (F5 / Ctrl+F5, or the app's own
+  // reload when new data comes in) stays on the same page. Opening the screen fresh still starts at page 1.
+  var RELOAD = (function () { try { var e = performance.getEntriesByType('navigation')[0]; if (e) return e.type === 'reload'; return !!(performance.navigation && performance.navigation.type === 1); } catch (x) { return false; } })();
+  var SKEY = 'st_pg|' + location.pathname, saved = {};
+  try { saved = RELOAD ? (JSON.parse(sessionStorage.getItem(SKEY) || '{}') || {}) : {}; if (!RELOAD) sessionStorage.removeItem(SKEY); } catch (e) { saved = {}; }
+  var userAt = 0;                                         // when the person last typed or picked something (search / filter)
+  function mark(e) { var t = e.target; if (!(t && t.closest && t.closest('.st-pager'))) userAt = Date.now(); }
+  document.addEventListener('input', mark, true); document.addEventListener('change', mark, true);
+  function tkey(t) { var tb = t.tBodies && t.tBodies[0]; if (tb && tb.id) return tb.id; if (t.id) return t.id; return 'i' + Array.prototype.indexOf.call(document.querySelectorAll('table'), t); }
+  function save(t, page) { saved[tkey(t)] = page; try { sessionStorage.setItem(SKEY, JSON.stringify(saved)); } catch (e) {} }
   var css = document.createElement('style');
   css.textContent = 'tr.pg-hide{display:none!important}.st-pager{display:flex;gap:8px;align-items:center;justify-content:center;margin:10px 0 4px;font:600 12px/1 system-ui,sans-serif;color:#9fb3d1}' +
     '.st-pager button{padding:6px 12px;border-radius:6px;border:1px solid rgba(120,150,200,.35);background:rgba(59,130,246,.12);color:#93c5fd;cursor:pointer;font:600 12px system-ui,sans-serif}' +
@@ -41,11 +51,17 @@
   }
   function apply(t) {
     var PER = +t.getAttribute('data-perpage') || DEF;   // 1.34.1: a table can ask for more rows per page (Stock Items: 15)
-    var rows = rowsOf(t), n = rows.length, st = state.get(t) || { page: 1, n: n };
-    if (st.n !== n) { st.page = 1; st.n = n; }                // list changed (search / filter / new data) → back to page 1
+    var rows = rowsOf(t), n = rows.length, st = state.get(t);
+    if (!st) { var w = +saved[tkey(t)] || 0; st = { page: 1, n: n, want: w > 1 ? w : 0 }; }
+    if (st.n !== n) {                                       // the list changed
+      st.n = n;
+      if (Date.now() - userAt < 1500) { st.page = 1; st.want = 0; }   // the person searched / filtered → page 1; new data from the database keeps the page
+    }
+    if (st.want && n > 0) { st.page = st.want; st.want = 0; }          // page remembered from before the refresh
     var pages = Math.max(1, Math.ceil(n / PER));
     if (st.page > pages) st.page = pages; if (st.page < 1) st.page = 1;
     state.set(t, st);
+    if (n > 0 && !st.want) save(t, st.page);
     var from = (st.page - 1) * PER, to = from + PER;
     rows.forEach(function (r, i) { var h = n > PER && (i < from || i >= to); if (r.classList.contains('pg-hide') !== h) r.classList.toggle('pg-hide', h); });
     var anchor = t.closest('.table-wrap,.tbl-wrap,.table-container') || t, ex = anchor.nextElementSibling;
