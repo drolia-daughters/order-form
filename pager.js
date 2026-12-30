@@ -17,6 +17,7 @@
   var css = document.createElement('style');
   css.textContent = 'tr.pg-hide{display:none!important}.st-pager{display:flex;gap:8px;align-items:center;justify-content:center;margin:10px 0 4px;font:600 12px/1 system-ui,sans-serif;color:#9fb3d1}' +
     '.st-pager button{padding:6px 12px;border-radius:6px;border:1px solid rgba(120,150,200,.35);background:rgba(59,130,246,.12);color:#93c5fd;cursor:pointer;font:600 12px system-ui,sans-serif}' +
+    '.st-pager{flex-wrap:wrap}.st-goto{display:inline-flex;gap:6px;align-items:center;margin-left:10px}.st-goto input{width:64px;padding:6px 8px;border-radius:6px;border:1px solid rgba(120,150,200,.35);background:rgba(15,23,42,.6);color:#e2e8f0;font:600 12px system-ui,sans-serif;text-align:center}' +
     '.st-pager button:disabled{opacity:.35;cursor:default}' +
     '@media print{tr.pg-hide{display:table-row!important}.st-pager{display:none!important}}';
   document.head.appendChild(css);
@@ -41,11 +42,16 @@
     var p = anchor.nextElementSibling;
     if (p && p.classList && p.classList.contains('st-pager') && p._t === t) return p;
     p = document.createElement('div'); p.className = 'st-pager'; p._t = t;
-    p.innerHTML = '<button type="button" data-d="-1">◀ Prev</button><span></span><button type="button" data-d="1">Next ▶</button>';
+    p.innerHTML = '<button type="button" data-d="-1">◀ Prev</button><span></span><button type="button" data-d="1">Next ▶</button>' +
+      '<label class="st-goto">Go to page <input type="number" min="1" step="1" inputmode="numeric" aria-label="Page number"><button type="button" data-go="1">Go</button></label>';   // 1.39.0
     p.addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.go) { e.preventDefault(); go(); return; }
       var st = state.get(t) || { page: 1, n: 0 }; st.page += +b.dataset.d; state.set(t, st); apply(t);
     });
+    var box = p.querySelector('.st-goto input');
+    function go() { var n = parseInt(box.value, 10); if (!(n > 0)) { box.focus(); return; } var st = state.get(t) || { page: 1, n: 0 }; st.page = n; st.want = 0; state.set(t, st); box.value = ''; box.blur(); apply(t); }
+    box.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); go(); } });
     anchor.parentNode.insertBefore(p, anchor.nextSibling);
     return p;
   }
@@ -69,6 +75,7 @@
     var p = pagerFor(t), txt = 'Page ' + st.page + ' of ' + pages + ' · ' + n + ' entries';
     var sp = p.querySelector('span'); if (sp.textContent !== txt) sp.textContent = txt;
     p.children[0].disabled = st.page <= 1; p.children[2].disabled = st.page >= pages;
+    p.children[3].style.display = pages > 2 ? '' : 'none'; p.querySelector('.st-goto input').max = pages;
   }
   function run() {
     busy = true;
