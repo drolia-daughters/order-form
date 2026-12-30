@@ -175,6 +175,7 @@
   }
 
   E.postSale = function (p, pdfName) {
+    if (E.notBill(p.invoiceNo)) return { status: 'skip' };   // 1.37.1: PI / quotation is never a sale
     var all = fin();
     if (p.invoiceNo && all.some(function (e) { return e.kind === 'sale' && (e.invoiceNo || '') === p.invoiceNo; })) return { status: 'dup' };
     var os = orders(); var orderNo = '';
@@ -312,6 +313,10 @@
     return '';
   };
 
+  // 1.37.1 (owner's rule): proforma invoices (PI...) and quotations (QT...) are never posted as sales bills
+  E.notBill = function (no) { var m = String(no || '').trim().toUpperCase().match(/^(PI|QT)[A-Z]{0,2}[\s\-\/.]*\d/); return m ? (m[1] === 'PI' ? 'Proforma invoice (PI)' : 'Quotation (QT)') : ''; };
+  E.skipWhy = function (p) { p = p || {}; var nb = E.notBill(p.invoiceNo); return nb ? nb + ' is not a sales bill' : (E.skipParty(p.party) || p.party || '') + ' is never migrated'; };
+
   // ---- Why was a bill not posted? A plain-language checklist ----
   function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function rs(n) { return '₹' + (Math.round((+n || 0) * 100) / 100).toLocaleString('en-IN'); }
@@ -321,6 +326,7 @@
     if (t.trim().length < 60) { out.push({ bad: 1, label: 'Text in the PDF', value: 'almost no text found', help: 'This looks like a scanned photo of the bill. A scanned bill has no text to read. Export the bill from Tally as a PDF instead of scanning it.' }); }
     var sk = E.skipParty(p.party);
     if (sk) out.push({ bad: 1, label: 'Excluded party', value: p.party, help: 'Bills of ' + sk + ' are set to never be migrated. Nothing is wrong with the bill.' });
+    if (p.kind === 'sale' && E.notBill(p.invoiceNo)) out.push({ bad: 1, label: 'Not a sales bill', value: p.invoiceNo, help: E.notBill(p.invoiceNo) + ' is never posted. Only real sales bills are posted.' });
     if (o.status === 'dup') { var d = o.dup || {}; out.push({ bad: 1, label: 'Already posted', value: 'Invoice ' + (p.invoiceNo || ''), help: 'This invoice number is already in Accounts' + (d.date ? ' (dated ' + d.date + ', ' + (d.party || '') + ', ' + rs(d.total || d.amount) + ')' : '') + '. It was not posted twice. Nothing to fix.' }); }
     out.push(p.kind === 'sale' ? { ok: 1, label: 'Sentire sales bill', value: 'yes — "Sentire Technologies" found as the seller' }
       : { bad: 1, label: 'Sentire sales bill', value: 'no', help: '"Sentire Technologies" was not found at the top of the bill, so it was treated as a PURCHASE bill. If it is our sales bill, choose Sale and post it.' });
@@ -382,6 +388,7 @@
       var sk = E.skipParty(q.party); if (sk && !confirm(q.party + ' is on the do-not-migrate list. Post it anyway?')) return;
       q.confident = true; var r = o.onPost ? o.onPost(q) : null;
       if (r && r.status === 'dup') { msg.textContent = 'Invoice ' + q.invoiceNo + ' is already posted.'; return; }
+      if (r && r.status === 'skip') { msg.textContent = 'Not posted: ' + E.skipWhy(q) + '.'; return; }
       close();
     };
   };

@@ -235,7 +235,7 @@ async function runSalesMigration(){
   for(const file of salQueue){msg.textContent='Reading '+file.name+'…';const r={file,name:file.name};salRes.push(r);
     try{r.text=await InvoiceEngine.pdfText(file);r.p=InvoiceEngine.parse(r.text);}catch(e){r.error=e.message||'could not read';r.status='error';continue;}
     const p=r.p;
-    if(p.kind==='sale'&&InvoiceEngine.skipParty(p.party)){r.status='skip';continue;}
+    if(p.kind==='sale'&&(InvoiceEngine.skipParty(p.party)||InvoiceEngine.notBill(p.invoiceNo))){r.status='skip';continue;}
     if(p.kind!=='sale'){r.status='notsale';continue;}
     if(!p.confident){r.status='unclear';continue;}
     salPost(r,p);
@@ -255,7 +255,7 @@ function salRender(){
   const rows=salRes.map((r,i)=>{const p=r.p||{};
     const cells=`<td>${E(r.name)}</td><td style="font-family:var(--mono);">${E(p.invoiceNo||'—')}</td><td>${E(p.party||'—')}</td><td>${E(p.date||'—')}</td><td style="font-family:var(--mono);">${p.total?ST.inr(p.total):'—'}</td>`;
     if(r.status==='posted')return `<tr style="background:rgba(34,197,94,.06);">${cells}<td>${r.orderNo?'→ '+E(r.orderNo):'<span style="color:var(--text-dim)">no order</span>'}</td><td style="color:var(--green);">✓ posted</td><td></td></tr>`;
-    const st={error:['var(--red)','Could not read the PDF'],skip:['var(--text-dim)','Skipped — '+E(InvoiceEngine.skipParty(p.party))+' is never migrated'],notsale:['var(--orange)','Not a Sentire sales bill'],unclear:['var(--orange)','Not posted — some details missing'],dup:['var(--text-dim)','Already posted earlier']}[r.status]||['var(--orange)',r.status];
+    const st={error:['var(--red)','Could not read the PDF'],skip:['var(--text-dim)','Skipped — '+E(InvoiceEngine.skipWhy(p))],notsale:['var(--orange)','Not a Sentire sales bill'],unclear:['var(--orange)','Not posted — some details missing'],dup:['var(--text-dim)','Already posted earlier']}[r.status]||['var(--orange)',r.status];
     return `<tr style="${r.status==='dup'||r.status==='skip'?'opacity:.65;':'background:rgba(245,158,11,.06);'}">${cells}<td></td><td style="color:${st[0]};">${st[1]}</td><td>${why(i)}</td></tr>`;}).join('');
   const notPosted=n('error')+n('notsale')+n('unclear');
   document.getElementById('salResults').innerHTML='<div class="hint" style="margin-bottom:8px;">Posted <b>'+n('posted')+'</b> · already there '+n('dup')+' · skipped (excluded parties) '+n('skip')+' · <b style="color:var(--orange)">not posted '+notPosted+'</b>'+(notPosted?' — press <b>👁 View</b> on a row to see why and fix it.':'')+'</div><div class="table-wrap"><table><thead><tr><th>File</th><th>Invoice</th><th>Customer</th><th>Date</th><th>Total</th><th>Order</th><th>Status</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>';

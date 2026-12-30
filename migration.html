@@ -294,7 +294,7 @@ async function teachBill(x, f, t, txt) {
       return { inv: q('b_inv'), date: q('b_date'), party: q('b_party').toUpperCase(), gstin: q('b_gstin').toUpperCase(), taxable: E.num(q('b_tax')), igst: E.num(q('b_igst')), cgst: E.num(q('b_cgst')), sgst: E.num(q('b_sgst')), total: E.num(q('b_total')), grn: q('b_grn') };
     } }] });
   if (!r) return;
-  if (sale && E.skipParty(r.party)) { upd(x.id, function (y) { y.state = 'posted'; y.note = 'Skipped — ' + r.party + ' is never migrated'; }); renderFolders(); renderPanel(); say('Skipped: ' + r.party + ' bills are never migrated.', 'good'); return; }
+  if (sale && (E.skipParty(r.party) || E.notBill(r.inv))) { var why = E.skipWhy({ party: r.party, invoiceNo: r.inv }); upd(x.id, function (y) { y.state = 'posted'; y.note = 'Skipped — ' + why; }); renderFolders(); renderPanel(); say('Skipped: ' + why + '.', 'good'); return; }
   var gstAmt = r.igst + r.cgst + r.sgst, tax = r.taxable || Math.max(0, r.total - gstAmt);
   var p = { kind: sale ? 'sale' : 'purchase', invoiceNo: r.inv, date: r.date, party: r.party, gstin: r.gstin, taxable: tax, igst: r.igst, cgst: r.cgst, sgst: r.sgst, total: r.total,
             gstType: r.igst ? 'IGST' : (r.cgst || r.sgst ? 'CGST+SGST' : ''), gstPct: tax ? Math.round(gstAmt / tax * 100) : 0, items: [], confident: true, taught: true };
