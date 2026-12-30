@@ -193,3 +193,6 @@ Status 22 Nov 2026: owner paused this. 9723510000 is on normal WhatsApp. Open ch
 
 ## One table format (1.19.0, 26 Nov 2026)
 Owner's rule: in every table the client / party name comes first and Actions last. `table_format.js` (injected by `auth.js` on every page except login) reorders the columns of every `<table>` after it is drawn, by header name (Party, Client, Customer, Company, Supplier, Vendor → first; Action(s) → last, sticky on the right). Don't hard-code column positions (no `cells[n]`); opt a table out with `data-tf="off"`.
+
+## 1.35.0 (30 Dec 2026) — Machine number register
+`machine_register.html`, opened from the 🔒 Admin cards (APPS key `machines`, in ADMIN_KEYS; listed in ADMIN_ONLY in auth.js). Data `sfin_machines` = [{id: 8-digit machine number, customer (empty = in stock), madeOn, soldOn, at}]. The `sfin_` prefix makes the database refuse it to everyone except the Admin and Sub Admin. Numbers are random, never sequential (owner's rule). Replaces the separate Claude page of the same name.

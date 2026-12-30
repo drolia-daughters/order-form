@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en"><head><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="auth_config.js"></script><script src="auth.js"></script><script src="sync.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Machine number register — Sentire Technologies</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&display=swap">
+<style>
+@font-face{font-family:Seg;src:url(data:font/woff2;base64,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) format("woff2")}
+:root{--pet:#0b5a73;--ink:#10262e;--mute:#4f666f;--line:#d3dee2;--act:#ff7a3d;--ok:#0b5a73;--red:#b3261e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--pet);color:var(--ink);color-scheme:light;font:500 17px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1080px;margin:auto;padding:clamp(18px,3vw,36px) max(4vw,16px) 70px;display:grid;gap:18px}
+h1,h2{margin:0;line-height:1.1;font-weight:700}.panel{background:#fff;border-radius:14px;padding:clamp(16px,2.6vw,26px)}
+button,input{font:inherit;min-height:48px;border-radius:9px}button{cursor:pointer;font-weight:600;padding:0 18px;border:1px solid var(--line);background:#fff;color:var(--ink)}
+button:hover:not(:disabled){border-color:var(--pet)}button:disabled{opacity:.5;cursor:default}
+input{width:100%;padding:0 13px;border:1px solid #a9bbc2;background:#fff;color:var(--ink)}label,legend{font-weight:600}
+:focus-visible{outline:3px solid #10262e;outline-offset:2px}.main{background:var(--act);border-color:var(--act)}[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body><main id="app" hidden>
+<style>
+header{color:#fff;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 16px}h1{font-size:clamp(28px,5vw,40px)}
+.make{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);padding:0;overflow:hidden}
+.glass{background:#15191b;color:#cfd8db;padding:clamp(18px,3vw,30px);display:grid;align-content:center;gap:14px;text-align:center}
+.seg{font:clamp(34px,6.2vw,68px)/1.1 Seg,monospace;color:#ff4a3d;position:relative;white-space:nowrap}
+.glass button{justify-self:center;background:#2b3235;border-color:#59666b;color:#fff}
+form{margin:0}#f{padding:clamp(16px,2.6vw,26px);display:grid;gap:16px}fieldset{border:0;margin:0;padding:0}legend{padding:0;margin-bottom:6px}
+.two{display:grid;grid-template-columns:1fr 1fr;border:1px solid #a9bbc2;border-radius:9px;overflow:hidden}.two label{position:relative}
+.two input{position:absolute;inset:0;margin:0;opacity:0;height:100%;min-height:0;cursor:pointer}.two span{display:grid;place-items:center;min-height:46px}
+.two input:checked+span{background:var(--pet);color:#fff}.two input:focus-visible+span{outline:3px solid #10262e;outline-offset:-4px}
+.step{display:grid;grid-template-columns:52px minmax(0,1fr) 52px;gap:8px;margin-top:6px}.step input{text-align:center;font-weight:700;font-size:20px;appearance:textfield}.step input::-webkit-inner-spin-button{appearance:none}.step button{font-size:24px;padding:0}
+.quick{display:flex;gap:8px;margin-top:8px}.quick button{flex:1;min-height:44px;padding:0}
+#go{font-size:19px;min-height:54px}#msg{margin:0;min-height:25px;font-weight:600}
+@media(max-width:640px){.make{grid-template-columns:minmax(0,1fr)}.seg{font-size:clamp(34px,11.4vw,64px)}}
+</style>
+<header><h1>Machine number register</h1><span>Admin and Sub Admin only</span></header>
+<section class="panel make">
+<div class="glass"><div class="seg" id="big">--------</div><div id="cap">No number made yet</div><button type="button" id="copy" hidden>Copy number</button></div>
+<form id="f">
+<fieldset><legend>Make numbers for</legend><div class="two"><label><input type="radio" name="w" id="wk" checked><span>Stock</span></label><label><input type="radio" name="w" id="wc"><span>A customer</span></label></div></fieldset>
+<div id="cw" hidden><label for="cust">Customer name</label><input id="cust" class="mk" list="dl" maxlength="120" autocomplete="off" style="margin-top:6px"></div>
+<div><label for="qty">How many</label><div class="step"><button type="button" id="less" aria-label="One less">−</button><input id="qty" type="number" inputmode="numeric" min="1" max="100" value="1"><button type="button" id="more" aria-label="One more">+</button></div><div class="quick"><button type="button">5</button><button type="button">10</button><button type="button">20</button><button type="button">50</button></div></div>
+<button class="main" id="go" disabled>Make 1 number</button><p id="msg" role="status">Opening the register…</p></form>
+</section>
+<style>
+.find{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:end}.find input{margin-top:6px;min-height:54px;font-size:19px}.find button{min-height:54px}
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:18px 0 8px}.tabs button{text-align:left;padding:10px 14px;line-height:1.2;background:#eaf2f4;border-color:#eaf2f4}.tabs b{display:block;font-size:28px;font-variant-numeric:tabular-nums}.tabs [aria-pressed=true]{background:var(--pet);border-color:var(--pet);color:#fff}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:11px 10px 11px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}th{color:var(--mute);font-size:15px;font-weight:600}
+.sn{color:var(--mute);width:2.6em}.mn{font-weight:700;font-size:19px;font-variant-numeric:tabular-nums;white-space:nowrap}.wn{white-space:nowrap}.ac{width:1%;padding-right:0}.ac button{min-height:44px;white-space:nowrap}.no{color:var(--mute)}
+.look{border:2px solid var(--pet);border-radius:12px;padding:14px 18px;margin-top:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px 20px}.look h2{grid-column:1/-1;font-size:24px}.look small{display:block;color:var(--mute);font-size:15px}.look b{font-size:19px;overflow-wrap:anywhere}
+.st-pager{color:var(--mute)!important;font-size:15px!important}.st-pager button{background:#fff!important;color:var(--ink)!important;border-color:#a9bbc2!important;min-height:44px;font-size:15px!important}.mk{text-transform:uppercase}
+#empty{margin:0;padding:26px 0 8px;color:var(--mute)}
+@media(max-width:640px){.find{grid-template-columns:minmax(0,1fr)}.tabs button{padding:9px 10px}thead{display:none}tr{display:grid;grid-template-columns:2em minmax(0,1fr) auto;padding:12px 0;border-bottom:1px solid var(--line);column-gap:6px}td{border:0;padding:1px 0}td:not(.sn,.mn,.ac){grid-column:2}.sn{grid-row:1;grid-column:1;padding-top:3px}.mn{grid-row:1;grid-column:2}.ac{grid-column:3;grid-row:1/span 4;align-self:center;width:auto}.wn::before{content:attr(data-l) " ";color:var(--mute)}}
+</style>
+<section class="panel">
+<div class="find"><div><label for="q">Machine came for repair? Type its number or the customer</label><input id="q" type="search" autocomplete="off" placeholder="Type any part of it"></div><button type="button" id="old" disabled>Add an old machine</button></div>
+<div class="look" id="look" hidden></div>
+<div class="tabs"><button type="button" data-s="a" aria-pressed="true"><b id="na">0</b>All</button><button type="button" data-s="k" aria-pressed="false"><b id="nk">0</b>In stock</button><button type="button" data-s="d" aria-pressed="false"><b id="nd">0</b>Sold</button></div>
+<table id="tb" hidden><thead><tr><th>#</th><th>Machine number</th><th>Customer</th><th>Made</th><th>Sold</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+<p id="empty">Loading…</p>
+</section></main>
+<style>
+dialog{width:min(460px,calc(100vw - 32px));border:0;border-radius:14px;padding:24px;color:var(--ink);background:#fff}dialog::backdrop{background:#06222ccc}
+dialog h2{font-size:26px;margin-bottom:6px}dialog label{display:block;margin:14px 0 5px}.ds{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.err{color:var(--red);font-weight:600;min-height:25px;margin:12px 0 0}.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}.acts .main{flex:1 1 140px}.del{color:var(--red)}
+</style>
+<datalist id="dl"></datalist><dialog id="dlg" aria-labelledby="dt"><form id="df"><h2 id="dt"></h2><div id="dnw"><label for="dn">8-digit machine number</label><input id="dn" inputmode="numeric" maxlength="8" autocomplete="off"></div><label for="dc">Customer name</label><input id="dc" class="mk" list="dl" maxlength="120" autocomplete="off"><div class="ds"><div><label for="dm">Made date</label><input id="dm" type="date"></div><div><label for="dd">Sold date</label><input id="dd" type="date"></div></div><p class="err" id="de" role="alert"></p><div class="acts"><button class="main" id="ds">Save</button><button type="button" id="dx">Close</button><button type="button" class="del" id="rm">Delete</button></div></form></dialog>
+<script>
+/* 1.35.0 Machine number register. Data: sfin_machines = [{id:'8 digits', customer, madeOn, soldOn, at}].
+   Names starting sfin_ are kept by the database for the Admin and Sub Admin only (supabase_update_9_smart_finance.sql). */
+(function(){
+const KEY='sfin_machines',MAX=100,$=i=>document.getElementById(i),A=window.SentireAuth;
+let list=[],edit=null,sure=false,show='a',last=[];
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),today=()=>iso(new Date());
+const date=s=>{const m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(s||'');return m?new Date(+m[1],m[2]-1,+m[3]):null},nice=s=>{const d=date(s);return d?d.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}):''};
+const read=()=>{let L;try{L=JSON.parse(localStorage.getItem(KEY))}catch(e){}return Array.isArray(L)?L.filter(r=>r&&/^\d{8}$/.test(r.id)):[]};
+const load=()=>{list=read().map(r=>({id:r.id,customer:String(r.customer||''),madeOn:String(r.madeOn||''),soldOn:String(r.soldOn||''),at:String(r.at||'')})).sort((a,b)=>b.at.localeCompare(a.at)||b.id.localeCompare(a.id))};
+const save=L=>{localStorage.setItem(KEY,JSON.stringify(L));if(window.SentireSync)SentireSync.flush();load();form();draw()};
+const up=s=>s.trim().replace(/\s+/g,' ').toUpperCase();
+const rnd=()=>{const u=new Uint32Array(1);do crypto.getRandomValues(u);while(u[0]>=4230000000);return String(10000000+u[0]%90000000)};
+const say=t=>$('msg').textContent=t,qty=()=>{const n=+$('qty').value;return Number.isInteger(n)&&n>0&&n<=MAX?n:0};
+function ago(s){const d=date(s),n=new Date();if(!d)return'Not known';let m=(n.getFullYear()-d.getFullYear())*12+n.getMonth()-d.getMonth();if(n.getDate()<d.getDate())m--;if(m<0)return d>n?'Date is in the future':'Less than 1 month';if(!m)return'Less than 1 month';const y=Math.floor(m/12),k=m%12;return[y?y+(y>1?' years':' year'):'',k?k+(k>1?' months':' month'):''].filter(Boolean).join(' ')}
+function form(){const n=qty();$('cw').hidden=!$('wc').checked;$('go').textContent=n?'Make '+n+(n>1?' numbers':' number'):'Make numbers';$('go').disabled=$('old').disabled=false;
+  const made=last.length?last:list.length?[list[0].id]:[];$('big').textContent=made.length?made[0]:'--------';$('cap').textContent=!made.length?'No number made yet':made[0]+': '+(last.length>1?'first of the '+last.length+' numbers just made':last.length?'number just made':'latest number in the register');$('copy').hidden=!made.length;$('copy').textContent=last.length>1?'Copy all '+last.length+' numbers':'Copy number';$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(made.join('\n'));$('copy').textContent='Copied'}catch(e){$('copy').textContent='Copy not allowed here'}}}
+function lookup(v,q){const L=$('look'),r=v.length===1&&q.length>2?v[0]:null;L.textContent='';L.hidden=!r;if(!r)return;
+  const t=document.createElement('h2');t.textContent='Machine '+r.id;L.append(t);
+  [['Customer',r.customer||'Not sold, in stock'],['Made',nice(r.madeOn)||'Not known'],['Sold',r.customer?nice(r.soldOn)||'Not known':'Not sold'],['Time since sold',r.customer?ago(r.soldOn):'Not sold']].forEach(([a,b])=>{const d=document.createElement('div'),s=document.createElement('small'),x=document.createElement('b');s.textContent=a;x.textContent=b;d.append(s,x);L.append(d)})}
+function draw(){
+  const q=$('q').value.trim().toLowerCase(),k=list.filter(r=>!r.customer).length;$('na').textContent=list.length;$('nk').textContent=k;$('nd').textContent=list.length-k;
+  const hit=list.filter(r=>r.id.includes(q)||r.customer.toLowerCase().includes(q)),v=hit.filter(r=>show==='a'||(show==='k')===!r.customer),b=$('rows');b.textContent='';lookup(hit,q);
+  v.forEach((r,i)=>{const tr=b.insertRow(),c=(t,cl,l)=>{const x=tr.insertCell();x.textContent=t;x.className=cl;if(l)x.dataset.l=l;return x};
+    c(i+1,'sn');c(r.id,'mn');c(r.customer||'In stock',r.customer?'':'no');c(nice(r.madeOn)||'Not known','wn','Made');c(r.customer?nice(r.soldOn)||'Not known':'Not sold','wn'+(r.customer?'':' no'),r.customer?'Sold':'');
+    const e=document.createElement('button');e.type='button';e.textContent=r.customer?'Edit':'Sell';if(!r.customer)e.className='main';e.setAttribute('aria-label',e.textContent+' '+r.id);e.onclick=()=>open_(r);c('','ac').append(e)});
+  $('tb').hidden=!v.length;$('empty').hidden=!!v.length;
+  $('empty').textContent=q&&!hit.length?'“'+$('q').value.trim()+'” is not in this register.':q?'Not found here. Tap All.':!list.length?'No machines yet. Make your first number, or add an old machine.':show==='k'?'Nothing in stock.':'Nothing sold yet.'}
+$('f').onsubmit=e=>{e.preventDefault();const c=$('wc').checked?up($('cust').value):'',q=qty();
+  if($('wc').checked&&!c){say('Type the customer name.');$('cust').focus();return}if(!q){say('How many: type 1 to 100.');$('qty').focus();return}
+  const L=read(),used=new Set(L.map(r=>r.id)),got=[],at=new Date().toISOString();while(got.length<q){const id=rnd();if(!used.has(id)){used.add(id);got.push(id)}}
+  last=got;save(L.concat(got.map(id=>({id,customer:c,madeOn:today(),soldOn:c?today():'',at}))));$('qty').value=1;$('cust').value='';form();say('Saved '+q+(c?' for '+c:' in stock')+'.')};
+const fire=t=>$('qty').dispatchEvent(new Event(t,{bubbles:true})),step=n=>{$('qty').value=Math.min(MAX,Math.max(1,(qty()||1)+n));fire('input')};
+$('less').onclick=()=>step(-1);$('more').onclick=()=>step(1);document.querySelectorAll('.quick button').forEach(b=>b.onclick=()=>{$('qty').value=b.textContent;fire('input')});
+$('f').addEventListener('input',form);$('f').addEventListener('change',form);
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{show=b.dataset.s;document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-pressed',x===b));b.dispatchEvent(new Event('change',{bubbles:true}));draw()});   // 'change' sends the list back to page 1 (pager.js)
+$('q').oninput=draw;
+function open_(r){edit=r;sure=false;$('dt').textContent=!r?'Add an old machine':(r.customer?'Machine ':'Sell ')+r.id;$('dnw').hidden=!!r;$('rm').hidden=!r;$('rm').textContent='Delete';$('dn').value='';$('dc').value=r?r.customer:'';$('dm').value=r?r.madeOn:'';$('dd').value=!r?'':r.customer?r.soldOn:today();$('de').textContent='';$('ds').textContent=r&&!r.customer?'Save sale':'Save';$('dlg').showModal();(r?$('dc'):$('dn')).focus()}
+$('old').onclick=()=>open_(null);$('dx').onclick=()=>$('dlg').close();
+$('df').onsubmit=e=>{e.preventDefault();const c=up($('dc').value),n=$('dn').value.trim(),m=$('dm').value,s=c?$('dd').value:'',bad=t=>{$('de').textContent=t},L=read();
+  if(!edit&&!/^[1-9]\d{7}$/.test(n))return bad('Type 8 digits. The first cannot be 0.');if(edit&&!edit.customer&&!c)return bad('Type the customer name.');if(m&&s&&s<m)return bad('Sold date is before the made date.');
+  const d={customer:c,madeOn:m,soldOn:s};
+  if(edit){const x=L.find(r=>r.id===edit.id);if(!x)return bad('This machine was deleted by the other Admin.');if(!edit.customer&&x.customer)return bad('Already sold to '+x.customer+'.');Object.assign(x,d)}
+  else{if(L.some(r=>r.id===n))return bad('This number is already saved.');L.push({id:n,...d,at:new Date().toISOString()})}
+  save(L);$('dlg').close()};
+$('rm').onclick=()=>{if(!sure){sure=true;$('rm').textContent='Yes, delete';$('de').textContent='This removes the record for good. Delete only a mistake.';return}last=last.filter(x=>x!==edit.id);save(read().filter(r=>r.id!==edit.id));$('dlg').close()};
+function names(){let P=[];try{P=JSON.parse(localStorage.getItem('ordersheet_parties'))||[]}catch(e){}const d=$('dl');d.textContent='';(Array.isArray(P)?P:[]).forEach(p=>{const s=typeof p==='string'?p:p&&p.name;if(s){const o=document.createElement('option');o.value=s;d.append(o)}})}
+window.sentireRefresh=k=>{if(k.includes(KEY)){load();form();draw()}if(k.includes('ordersheet_parties'))names()};
+function start(){$('app').hidden=false;load();names();say('');form();draw()}
+if(!A||!A.enabled)start();else A.ready.then(me=>{if(me&&A.isSecurityAdmin(me))start();else if(me)location.replace('index.html')});
+})();
+</script>
+
+</body></html>

@@ -2,6 +2,7 @@
 
 | Version | Date | What changed |
 |---|---|---|
+| 1.35.0 | 30 Dec 2026 | Admin: new 🔢 Machine number register for the indicators — makes random 8-digit machine numbers for stock or a customer, Sell button puts the client's name later, and typing a number shows the customer, made date, sold date and time since sold (for repairs). Admin and Sub Admin only; kept in the private Admin data (sfin_machines) |
 | 1.34.3 | 24 Dec 2026 | Refresh (F5 / Ctrl+F5, or the app's own reload when new data comes in) keeps every list on the same page. Inventory also keeps its tab, search and filters after a refresh. Opening a screen fresh still starts at page 1 (Inventory on Stock Items) |
 | 1.34.2 | 24 Dec 2026 | Inventory opens on Stock Items; Dashboard moved to the second button |
 | 1.34.1 | 24 Dec 2026 | Inventory → Stock Items: 15 items per page (other lists stay at 10) and always sorted A to Z by item name |
