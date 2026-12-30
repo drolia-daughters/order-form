@@ -2,6 +2,7 @@
 
 | Version | Date | What changed |
 |---|---|---|
+| 1.36.0 | 31 Dec 2026 | Machine number register: one Firmware update button. Choose the machine and the new version, see the 4 steps, and save the plan against that machine. It does not make the update file yet (needs the Sentire Update Tool and the starter program) |
 | 1.35.2 | 31 Dec 2026 | Machine number register: new professional colours, matched to the Command Center's dark look, blue main buttons |
 | 1.35.1 | 31 Dec 2026 | Machine number register: a red Delete button on every machine in the list (asks once before deleting) |
 | 1.35.0 | 30 Dec 2026 | Admin: new 🔢 Machine number register for the indicators — makes random 8-digit machine numbers for stock or a customer, Sell button puts the client's name later, and typing a number shows the customer, made date, sold date and time since sold (for repairs). Admin and Sub Admin only; kept in the private Admin data (sfin_machines) |
