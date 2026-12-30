@@ -100,7 +100,7 @@ td input,td select{padding:4px 6px;font-size:12px;width:100%;min-width:110px;}td
 <div class="view" id="v_agent">
   <div class="row"><div><label>Search party</label><input id="qAgent" oninput="renderAgentList()"></div><span class="sp"></span><button class="btn" onclick="renderAgent()">↻ Reload from Tally feed</button></div>
   <div id="agentBody"></div>
-  <div class="dim">This list is sent automatically from Tally on the accounts PC by the accounts agent. It is read-only here.</div>
+  <div class="dim">Sent by itself from Tally on the accounts PC every 30 minutes. It is read-only here. Payments show customers and suppliers only; salary, expense and personal payments are never sent.</div>
 </div>
 </div>
 
@@ -118,7 +118,7 @@ const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 function toast(t){const e=document.getElementById('toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',3000);}
 const KIND={receipt:'Received from customer',payment:'Paid to supplier',expense:'Expense',income:'Other income',transfer:'Own transfer / cash drawn'};
-const TABS=[['over','Overview'],['recv','To receive'],['pay','To pay'],['bank','Bank & Unposted'],['exp','Expenses'],['open','Opening balances'],['agent','Outstanding (Tally)']];
+const TABS=[['over','Overview'],['recv','To receive'],['pay','To pay'],['bank','Bank & Unposted'],['exp','Expenses'],['open','Opening balances'],['agent','📒 Tally']];
 let tab='over',P=null;
 
 function clientNames(){const s=new Set(Object.keys(get('ordersheet_client_contacts',{})));(get('ordersheet_parties',[])||[]).forEach(n=>s.add(n));get(K.fin,[]).forEach(e=>{if(e.kind==='sale'&&e.party)s.add(e.party);});get(K.open,[]).forEach(o=>{if(o.side==='recv'&&!o.off)s.add(o.party);});return [...s].filter(Boolean);}
@@ -137,22 +137,34 @@ function render(){
 }
 window.sentireRefresh=function(){const a=document.activeElement;if(a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName))return;render();};
 
-/* Outstanding (Tally) — read-only list posted by the accounts agent (kv 'accounts_outstanding') */
-let _agentData=null;
+/* Tally — read-only lists sent by the Sentire Tally Sender on the accounts PC (1.38.0: suppliers and payments too) */
+const TL=[['deb','👥 Debtors (to receive)','accounts_outstanding'],['cre','🏭 Creditors (to pay)','accounts_creditors'],['in','⬇ Payments received','accounts_payments'],['out','⬆ Payments made','accounts_payments']];
+let _agentData=null,tly='deb';
+function tallyTab(k){tly=k;renderAgentList();}
 async function renderAgent(){
-  const el=document.getElementById('agentBody');el.innerHTML='<div class="dim">Loading…</div>';
-  try{const r=await A.client.from('kv_store').select('value').eq('key','accounts_outstanding').maybeSingle();_agentData=(r&&r.data&&r.data.value)||{rows:[]};}
+  const el=document.getElementById('agentBody');if(!_agentData)el.innerHTML='<div class="dim">Loading…</div>';
+  try{const r=await A.client.from('kv_store').select('key,value').in('key',[...new Set(TL.map(t=>t[2]))]);if(r.error)throw r.error;_agentData={};(r.data||[]).forEach(x=>_agentData[x.key]=x.value);}
   catch(e){el.innerHTML='<div class="dim">Could not load: '+esc(e.message||e)+'</div>';return;}
   renderAgentList();
 }
+const inr2=n=>'₹'+(+n||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const dmy=d=>String(d||'').split('-').reverse().join('-');
 function renderAgentList(){
-  const el=document.getElementById('agentBody'),d=_agentData||{rows:[]};
-  if(!d.rows||!d.rows.length){el.innerHTML='<div class="dim">Nothing posted yet. Run the accounts agent on the accounts PC.</div>';return;}
+  const el=document.getElementById('agentBody'),D=_agentData||{},t=TL.find(x=>x[0]===tly),d=D[t[2]],pay=tly==='in'||tly==='out';
   const q=(document.getElementById('qAgent').value||'').toLowerCase();
-  const rows=d.rows.filter(x=>!q||String(x.party).toLowerCase().includes(q));
-  const head='<tr><th>Party</th><th style="text-align:right">Balance (from Tally)</th></tr>';
-  const body=rows.map(x=>`<tr><td>${esc(x.party)}</td><td style="text-align:right">${esc(x.balance)}</td></tr>`).join('');
-  el.innerHTML=`<div class="dim" style="margin:4px 0 8px">From Tally · updated ${esc(d.updated||'')} · ${esc(d.count)} parties · showing ${rows.length}</div><div class="tw"><table>${head}${body}</table></div>`;
+  const bar='<div class="tabs" style="margin-bottom:12px">'+TL.map(([k,n])=>`<button class="tab ${k===tly?'on':''}" onclick="tallyTab('${k}')">${n}</button>`).join('')+'</div>';
+  if(!d||!Array.isArray(d.rows)){el.innerHTML=bar+'<div class="dim">Nothing has come from Tally yet. It needs Sentire Tally Sender 1.1 on the accounts PC.</div>';return;}
+  const card=(v,l,cls)=>`<div class="card"><span>${l}</span><b class="${cls||''}">${v}</b></div>`,upd=n=>`<div class="dim" style="margin:4px 0 8px">From Tally · updated ${esc(d.updated||'')} · showing ${n}</div>`;
+  if(pay){
+    const L=d.rows.filter(x=>x.kind===tly&&(!q||(x.party+' '+x.no+' '+(x.bills||[]).join(' ')+' '+x.via).toLowerCase().includes(q))),sum=f=>L.filter(f).reduce((a,x)=>a+(+x.amount||0),0),m=today().slice(0,7);
+    el.innerHTML=bar+'<div class="cards">'+card(inr(sum(()=>true)),(tly==='in'?'Received':'Paid')+' since '+esc(dmy(d.since)),tly==='in'?'g':'o')+card(inr(sum(x=>String(x.date).startsWith(m))),'This month')+card(inr(sum(x=>x.mode==='Bank')),'By bank')+card(inr(sum(x=>x.mode==='Cash')),'By cash')+'</div>'+upd(L.length)
+      +'<div class="tw"><table><thead><tr><th>Party</th><th>Date</th><th>Voucher</th><th class="n">Amount</th><th>'+(tly==='in'?'Received in':'Paid from')+'</th><th>Against bill</th></tr></thead><tbody>'
+      +(L.map(x=>`<tr><td><b>${esc(x.party)}</b></td><td>${esc(dmy(x.date))}</td><td>${esc(x.no)}</td><td class="n">${inr2(x.amount)}</td><td>${esc(x.via||x.mode)}</td><td class="dim">${esc((x.bills||[]).join(', ')||'on account')}</td></tr>`).join('')||'<tr><td colspan="6" class="dim">No entry found.</td></tr>')+'</tbody></table></div>';return;}
+  const own=tly==='deb'?'Dr':'Cr',amt=x=>parseFloat(String(x.balance).replace(/[^0-9.]/g,''))||0,side=x=>/Cr\s*$/.test(x.balance)?'Cr':'Dr';
+  const L=d.rows.filter(x=>!q||String(x.party).toLowerCase().includes(q)),sum=s=>L.filter(x=>side(x)===s).reduce((a,x)=>a+amt(x),0);
+  el.innerHTML=bar+'<div class="cards">'+card(inr(sum(own)),tly==='deb'?'To receive from customers':'To pay to suppliers',tly==='deb'?'g':'o')+card(inr(sum(own==='Dr'?'Cr':'Dr')),tly==='deb'?'Advance received from customers':'Advance paid to suppliers')+card(L.length,'Parties')+'</div>'+upd(L.length)
+    +'<div class="tw"><table><thead><tr><th>Party</th><th class="n">'+(tly==='deb'?'To receive':'To pay')+'</th><th class="n">Advance</th></tr></thead><tbody>'
+    +(L.map(x=>{const o=side(x)===own;return `<tr><td><b>${esc(x.party)}</b></td><td class="n">${o?inr2(amt(x)):'—'}</td><td class="n">${o?'—':inr2(amt(x))}</td></tr>`;}).join('')||'<tr><td colspan="3" class="dim">No party found.</td></tr>')+'</tbody></table></div>';
 }
 
 function renderOver(){
