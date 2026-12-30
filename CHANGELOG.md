@@ -2,6 +2,7 @@
 
 | Version | Date | What changed |
 |---|---|---|
+| 1.36.3 | 31 Dec 2026 | Firmware update window: shows all details of the chosen machine before an update (client name, made date, sold date, time since sold), a Present version box, and refuses a new version that is not higher |
 | 1.36.2 | 31 Dec 2026 | Firmware update: only the version number is needed and saved. Attaching a file from the PC is optional; the file and its name are never saved or uploaded |
 | 1.36.1 | 31 Dec 2026 | Firmware update: new Attach firmware from PC button. The .hex file is picked from the hard disk and checked in the browser; it is never saved or uploaded, only its version and name are noted in the plan |
 | 1.36.0 | 31 Dec 2026 | Machine number register: one Firmware update button. Choose the machine and the new version, see the 4 steps, and save the plan against that machine. It does not make the update file yet (needs the Sentire Update Tool and the starter program) |
