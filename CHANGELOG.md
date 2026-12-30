@@ -2,6 +2,7 @@
 
 | Version | Date | What changed |
 |---|---|---|
+| 1.37.0 | 31 Dec 2026 | Factory Production: a job is moved to Despatched by itself when its sales bill is posted, from ANY stage (before: only from Ready, and only at the moment of migration). The bill must be the same party with the same items and pieces, dated on or after the order; all earlier GST bills without an order are checked again. A bill already linked by hand is never changed; PI bills are not used |
 | 1.36.3 | 31 Dec 2026 | Firmware update window: shows all details of the chosen machine before an update (client name, made date, sold date, time since sold), a Present version box, and refuses a new version that is not higher |
 | 1.36.2 | 31 Dec 2026 | Firmware update: only the version number is needed and saved. Attaching a file from the PC is optional; the file and its name are never saved or uploaded |
 | 1.36.1 | 31 Dec 2026 | Firmware update: new Attach firmware from PC button. The .hex file is picked from the hard disk and checked in the browser; it is never saved or uploaded, only its version and name are noted in the plan |

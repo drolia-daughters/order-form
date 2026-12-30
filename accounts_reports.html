@@ -712,5 +712,6 @@ async function _pickShared(){let db;try{db=await new Promise((res,rej)=>{const r
   showV('invoices');addFiles(files);const m=document.getElementById('inboxMsg');if(m)m.textContent='📲 '+files.length+' invoice(s) received from WhatsApp — migrating…';
   await runMigration();toast('📲 '+files.length+' invoice(s) from WhatsApp processed — see the results');}
 pickShared();window.addEventListener('focus',pickShared);
+if(window.InvoiceEngine&&window.ST)InvoiceEngine.autoClear(d=>{renderSales();toast('✓ '+d.length+' sold job'+(d.length>1?'s':'')+' moved to Despatched from the sales bills');});
 </script>
 <script src="voice_engine.js"></script></body></html>

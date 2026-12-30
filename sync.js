@@ -222,6 +222,7 @@
       var key = 'sx_rl_' + page, last = +(sessionStorage.getItem(key) || 0);
       if (ch.length && Date.now() - last > 15000) { sessionStorage.setItem(key, String(Date.now())); location.reload(); return; }
       uncover();
+      try { document.dispatchEvent(new CustomEvent('st-ready')); } catch (e) {}   // 1.37.0: online data is in
       // live updates: the database tells us at once; we also look every 15 seconds and when the window comes back
       var go = (function () { var t; return function () { clearTimeout(t); t = setTimeout(function () { checkVersions().then(function (c) { flush(); changed(c); }).catch(function () {}); }, 250); }; })();
       try { A.client.channel('sx-kv').on('postgres_changes', { event: '*', schema: 'public', table: 'kv_store' }, go).subscribe(); } catch (e) {}
@@ -234,7 +235,7 @@
   }
   A.ready.then(function (me) { if (!me) { uncover(); return; } return start(me); }).catch(function () { uncover(); });
 
-  window.SentireSync = { flush: flush, check: function () { return checkVersions().then(function (c) { flush(); changed(c); }); } };
+  window.SentireSync = { isReady: function () { return started; }, flush: flush, check: function () { return checkVersions().then(function (c) { flush(); changed(c); }); } };
 })();
 
 // ═══ Client / vendor / party names are always saved in CAPITAL letters (22 Nov 2026) ═══

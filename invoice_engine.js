@@ -180,7 +180,7 @@
     var os = orders(); var orderNo = '';
     // 1.21.1: OLD Tally bills (switch in Migration → Sales): post to Sales only — never matched to an order / production job
     var old = E.oldBills();
-    var m = old ? null : (os.filter(function (o) { return (o.billNo || '') && o.billNo === p.invoiceNo; })[0] || E.readyOrder(p));
+    var m = old ? null : (os.filter(function (o) { return (o.billNo || '') && o.billNo === p.invoiceNo; })[0] || E.billOrder(p) || E.readyOrder(p));
     if (m) orderNo = m.orderNo;
     var name = upsertParty(CLIENTS, p);
     if (name) {
@@ -190,7 +190,7 @@
     all.push({ id: newId(), type: 'income', kind: 'sale', category: 'Sales', date: p.date, party: name || cleanName(p.party), invoiceNo: p.invoiceNo, ref: p.invoiceNo, gstin: p.gstin, address: p.address, pincode: p.pincode, stateCode: p.stateCode, taxable: p.taxable, cgst: p.cgst, sgst: p.sgst, igst: p.igst, gstType: p.gstType, gstPct: p.gstPct, total: p.total, amount: p.total, ewayBill: p.eway, orderNo: orderNo, status: 'Unpaid', mode: '', desc: 'Sales invoice', notes: 'From invoice ' + (p.invoiceNo || ''), pdfName: pdfName || '', source: 'migration' , items: (p.items || []).slice(), qty: (p.items || []).reduce(function (a, it) { return a + (+it.qty || 0); }, 0)});
     ST.set(FK, all);
     try { E.addStockItems(p.items); } catch (e) {}
-    var desp = false; if (m) { try { desp = E.despatchFromBill(m.orderNo, p); } catch (e) {} }
+    var desp = false; if (m) { try { desp = E.despatchFromBill(m.orderNo, p, E.billFits(m, p)); } catch (e) {} }
     return { status: 'posted', orderNo: orderNo, matched: !!m, despatched: desp, old: old };
   };
   E.oldBills = function () { try { return localStorage.getItem('mig_sales_old') === '1'; } catch (e) { return false; } };
@@ -206,16 +206,58 @@
     return mine.filter(function (o) { return stageOf(o) === 'Ready'; })[0]
       || mine.filter(function (o) { var d = o.dod || ''; return (stageOf(o) === 'Dispatched' || o.status === 'completed') && d && p.date && Math.abs((new Date(d) - new Date(p.date)) / 864e5) <= 10; })[0] || null;
   };
+  // 1.37.0: a sales bill clears its own job in Factory Production, whatever stage the job is in.
+  // It must be sure: same party, bill date on/after the order date (60 days at most), and the SAME items and pieces (wire too, when the bill tells it).
+  function fam(s) { s = String(s || '').toUpperCase(); if (/DOUBLE\s*ENDED|DESB/.test(s)) return 'DESB'; if (/SESB|SHEAR\s*BEAM/.test(s)) return 'SESB'; if (/JUMBO/.test(s)) return 'JUMBO'; var m = s.match(/^(ALC|DLC|AS|DS)(?![A-Z])/); return m ? m[1] : s.replace(/[^A-Z0-9]/g, ''); }
+  function wireOf(s) { var m = String(s || '').toUpperCase().match(/^(?:ALC|DLC|AS|DS)-([AO])(\d*)(?![A-Z0-9])/); return m ? (m[1] === 'A' ? 'ARMOURED' : 'ORANGE') + (m[2] ? ' ' + (+m[2]) + 'M' : '') : ''; }
+  E.billFits = function (o, p) {
+    var L = (ST.isPart(o) ? ST.balanceItems(o) : ST.items(o)).map(function (i) { return { f: fam(i.type), q: parseFloat(i.qty) || 0, w: ST.wireStd(i.wire) }; }).filter(function (i) { return i.q > 0; });
+    var B = (p.items || []).map(function (i) { return { f: fam(i.product), q: +i.qty || 0, w: wireOf(i.product) }; }).filter(function (i) { return i.q > 0; });
+    if (!L.length || !B.length) return false;
+    var sum = function (l) { var r = {}; l.forEach(function (i) { r[i.f] = (r[i.f] || 0) + i.q; }); return JSON.stringify(Object.keys(r).sort().map(function (k) { return [k, r[k]]; })); };
+    if (sum(L) !== sum(B)) return false;
+    return B.every(function (b) { return !b.w || L.some(function (l) { return l.f === b.f && (!l.w || l.w.indexOf(b.w) === 0); }); });
+  };
+  E.billOrder = function (p) {
+    if (!p || !p.date) return null; var jobs = ST.get('prod_jobs', []);
+    return orders().filter(function (o) {
+      if (o.status === 'cancelled' || o.status === 'completed' || o.status === 'awaiting' || o.billNo || !sameP(o.partyName, p.party)) return false;
+      var j = jobs.filter(function (x) { return x.orderRef === o.orderNo; })[0]; if (!j || j.stage === 'Dispatched') return false;
+      var d = String(o.date || '').slice(0, 10), n = (new Date(p.date) - new Date(d)) / 864e5; return d && n >= 0 && n <= 60 && E.billFits(o, p);
+    }).sort(function (a, b) { return String(a.date).localeCompare(String(b.date)) || String(a.orderNo).localeCompare(String(b.orderNo)); })[0] || null;
+  };
+  // Look again at every posted GST bill that has no order yet. A bill that is already linked is never touched (MANUAL beats AUTO).
+  E.clearSold = function () {
+    var A = window.SentireAuth; if (A && A.enabled && !(A.canApprove && A.canApprove())) return [];
+    var done = [], used = {}; orders().forEach(function (o) { if (o.billNo) used[String(o.billNo).toUpperCase()] = 1; });
+    fin().filter(function (e) { return e.kind === 'sale' && /^GST/i.test(e.invoiceNo || '') && !e.orderNo && !used[String(e.invoiceNo).toUpperCase()]; })
+      .sort(function (a, b) { return String(a.date).localeCompare(String(b.date)) || String(a.invoiceNo).localeCompare(String(b.invoiceNo)); })
+      .forEach(function (e) {
+        var o = E.billOrder(e); if (!o) return;
+        var p = Object.assign({}, e, { eway: e.ewayBill });
+        if (!E.despatchFromBill(o.orderNo, p, true)) return;
+        var all = fin(); all.forEach(function (x) { if (x.id === e.id) x.orderNo = o.orderNo; }); ST.set(FK, all);
+        done.push({ orderNo: o.orderNo, party: o.partyName, invoiceNo: e.invoiceNo });
+      });
+    return done;
+  };
+  // Runs by itself after the online data has come in, and again whenever new bills or orders arrive
+  E.autoClear = function (after) {
+    var run = function () { var d = []; try { d = E.clearSold(); } catch (x) { console.warn('clearSold', x); } if (d.length && after) after(d); };
+    if (window.SentireAuth && SentireAuth.enabled) { if (window.SentireSync && SentireSync.isReady()) run(); document.addEventListener('st-ready', run); document.addEventListener('st-sync', run); } else run();
+  };
+
   // Post the bill + e-way bill on the order and its production job, and move the job from Ready to Dispatched
-  E.despatchFromBill = function (orderNo, p) {
+  E.despatchFromBill = function (orderNo, p, sold) {
     var o = ST.findOrder(orderNo); if (!o) return false;
     ST.updateOrder(orderNo, function (x) { x.billNo = x.billNo || p.invoiceNo; x.billDate = p.date; x.billTotal = p.total; x.billTaxable = p.taxable; x.billIgst = p.igst; x.billCgst = p.cgst; x.billSgst = p.sgst; x.billGstType = p.gstType; x.billGstPct = p.gstPct; if (p.eway) x.ewayBill = p.eway; });
     var jobs = ST.get('prod_jobs', []); var j = jobs.filter(function (x) { return x.orderRef === orderNo; })[0];
-    if (j && j.stage !== 'Ready' && j.stage !== 'Dispatched') return false;   // only a READY job is despatched from a bill
+    // 1.37.0: sold = the bill has exactly this order's items, so the job goes to Despatched from ANY stage; otherwise only a READY job
+    if (j && !sold && j.stage !== 'Ready' && j.stage !== 'Dispatched') return false;
     var dod = o.dod || p.date;
     ST.recordDespatch(orderNo, { lr: o.lrNumber || '', dod: dod, transporter: o.transporterName || '' });
     var jobs2 = ST.get('prod_jobs', []); var j2 = jobs2.filter(function (x) { return x.orderRef === orderNo; })[0];
-    if (j2) { j2.billNo = p.invoiceNo; if (p.eway) j2.ewayBill = p.eway; var h = j2.history || []; if (h.length && h[h.length - 1].stage === 'Dispatched') h[h.length - 1].note = 'Despatched · bill ' + p.invoiceNo + (p.eway ? ' · e-way bill ' + p.eway : '') + ' (from migrated sales bill)'; ST.set('prod_jobs', jobs2); }
+    if (j2) { j2.billNo = p.invoiceNo; if (p.eway) j2.ewayBill = p.eway; var h = j2.history || []; if (h.length && h[h.length - 1].stage === 'Dispatched') h[h.length - 1].note = 'Despatched · bill ' + p.invoiceNo + (p.eway ? ' · e-way bill ' + p.eway : '') + ' (from sales bill)'; ST.set('prod_jobs', jobs2); }
     return true;
   };
 
