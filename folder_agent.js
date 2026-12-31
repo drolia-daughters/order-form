@@ -302,7 +302,10 @@ FA.run = async function (ids, say) {
     if (!x.text && !(x.jw && x.jw.set) && !(x.inw && x.inw.set) && !x.open) {
       if (x.state === 'check' && !ids && (x.tries || 0) >= 3) continue;
       if (say) say('Reading ' + x.name + '… (' + (i + 1) + ' of ' + l.length + ') — photos take a few seconds');
-      try { await textOf(x); res.read++; } catch (e) { if (x.folder === 'mix' && /photo could not be read/i.test(e.message)) { done(x, 'Ordinary photo, nothing posted. If it is an L.R. or a bill, press Choose', { skip: 1 }); continue; } upd(x.id, function (y) { y.tries = (y.tries || 0) + 1; }); ask(x, 'Could not read: ' + e.message + ' — type it once'); res.check++; if (!billsOn(x.name).length && (x.folder === 'lr' || x.folder === 'mix')) continue; }
+      try { await textOf(x); res.read++; } catch (e) {
+        // 1.44.1: no internet for a moment is not a fault of the photo: it stays new and is read again after a minute
+        if (/fetch|network|check the internet|could not get the file|timed? ?out|load failed/i.test(e.message || String(e))) { FA.again = true; upd(x.id, function (y) { delete y.state; delete y.tries; y.note = 'Waiting for the internet, it is read again by itself'; }); res.check++; continue; }
+        if (x.folder === 'mix' && /photo could not be read/i.test(e.message)) { done(x, 'Ordinary photo, nothing posted. If it is an L.R. or a bill, press Choose', { skip: 1 }); continue; } upd(x.id, function (y) { y.tries = (y.tries || 0) + 1; }); ask(x, 'Could not read: ' + e.message + ' — type it once'); res.check++; if (!billsOn(x.name).length && (x.folder === 'lr' || x.folder === 'mix')) continue; }
     }
     x = list().find(function (y) { return y.id === x.id; }); if (!x || (x.sentAt && x.state !== 'check' && !x.open)) continue;      // meanwhile done by somebody else
     if (x.folder === 'mix') { var s = FA.sort(x); if (s.to === 'done') { done(x, s.why, s.skip ? { skip: 1 } : {}); if (!s.skip) res.posted++; continue; } if (!s.to) { ask(x, s.why + ' — press Choose'); res.check++; continue; } x = place(x, s.to); }
@@ -316,12 +319,14 @@ FA.auto = function (after) {
   if (!top1 || (A && A.enabled && !(A.canApprove && A.canApprove()))) return;
   var go = function () {
     if (busy) return; if (!list().some(function (x) { return MINE.test(x.folder) && (!x.sentAt || x.state === 'check' || x.open || (x.folder === 'lr' && x.lr && !(x.bills || []).length && !x.re)); })) return; busy = true;
-    var work = function () { return FA.run().then(function (r) { if (r.posted && after) after(r); return FA.reread(); }); };
+    var work = function () { FA.again = false; return FA.run().then(function (r) { if (r.posted && after) after(r); return FA.reread(); }); };
     var p = navigator.locks ? navigator.locks.request('sentire-folder-agent', { ifAvailable: true }, function (k) { return k ? work() : null; }) : work();
-    Promise.resolve(p).catch(function (e) { console.warn('folder agent', e); }).then(function () { busy = false; });
+    Promise.resolve(p).catch(function (e) { console.warn('folder agent', e); }).then(function () { busy = false; if (FA.again) setTimeout(go, 60000); });
   };
   var soon, later = function () { clearTimeout(soon); soon = setTimeout(go, 1500); };
   if (A && A.enabled) { if (window.SentireSync && SentireSync.isReady()) later(); document.addEventListener('st-ready', later); document.addEventListener('st-sync', later); } else later();
+  setInterval(later, 120000);
+  window.addEventListener('online', later);
   window.addEventListener('storage', function (e) { if (/^(fin_migration|jw_moves|jw_parties|fin_entries|inv_grn|repairs_jobs)$/.test(e.key || '')) later(); });
 };
 // 1.44.0: an L.R. JPEG added by hand beside its bill (Accounts → Sales): the bill is known, so it is posted for sure

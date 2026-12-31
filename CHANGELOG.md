@@ -2,6 +2,7 @@
 
 | Version | Date | What changed |
 |---|---|---|
+| 1.44.1 | 31 Dec 2026 | Photos from the folders: when the internet drops while a photo is read, it is read again by itself after a minute (before it waited for a person). New photos are looked for every 2 minutes while the Main Page is open |
 | 1.44.0 | 31 Dec 2026 | Sales: the L.R. number is printed on the bill in the box "Dispatch Doc No." (seeing, printing, WhatsApp; the saved original is not changed). The print button of the Sales list is replaced by L.R. copy (printing is inside 👁): it opens the copy, with WhatsApp only, or "+ L.R. copy" adds the JPEG for that bill and posts number and date on its order. Old L.R. copies are read once more, upright, to find their bill; a copy is no longer shown on other bills of the same client |
 | 1.43.1 | 31 Dec 2026 | WhatsApp (mixed) also takes the folder OFF. GRP WA (photos of the office group). A photo without any word of an L.R. or bill is marked "ordinary photo" and nobody is asked; press Choose if it is a paper after all |
 | 1.43.0 | 31 Dec 2026 | Migration → WhatsApp (mixed): L.R. IN, L.R. OUT and job-work bills can be put in one place without separating them (also from the phone, or the folder WHATSAPP on the accounts PC). Each is recognised: goods from Vadodara or with our bill number = L.R. OUT, goods to Vadodara = L.R. IN, bill of a job worker = JW; then posted as before. Not sure = press Choose |
