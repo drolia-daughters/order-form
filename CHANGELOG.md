@@ -2,6 +2,7 @@
 
 | Version | Date | What changed |
 |---|---|---|
+| 1.40.0 | 31 Dec 2026 | Load cell serial numbers on every sales bill: a number goes on a bill only when party, type, wire and test date fit, and never more than the billed pieces; one number is on one bill only. Accounts → Sales shows S/N 12 / 12 ✓ under the qty (click it for the test report). Tested load cells that do not fit are listed as extra and not printed. The testing machine's ASSP is read as AS. A bill set by hand (Masters → Load cell S/N) stays also after a new test report. Factory Production: a despatched job with a sales bill leaves the Master Board at once (it stays in All Jobs, where the L.R. number can still be entered) |
 | 1.39.0 | 31 Dec 2026 | Every list with more than 2 pages: new Go to page box beside Prev / Next — type the page number and press Go or Enter. Accounts → Sales: all bills are now in the pages (the "Show older bills" button is removed) |
 | 1.38.0 | 31 Dec 2026 | Smart Finance: the Outstanding (Tally) tab is now 📒 Tally, with four lists from Tally — Debtors (to receive), Creditors (to pay), Payments received and Payments made — each with totals and search. Admin and Sub Admin only. Creditors and payments need Sentire Tally Sender 1.1 on the accounts PC |
 | 1.37.1 | 31 Dec 2026 | Accounts → Sales: bills listed by invoice date, newest first (same date: highest bill number first). Proforma invoices (PI) and quotations (QT) are never posted as sales bills, from Migration, Masters or by hand. Data fix the same day: PI88655/26-27 removed from Sales |

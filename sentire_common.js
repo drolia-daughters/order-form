@@ -420,7 +420,7 @@ ST.wireStd=function(v){const s=String(v||'').toUpperCase().trim();if(!s)return '
 ST.wires=function(){const l=ST.get(ST.K.wires,null);return Array.isArray(l)&&l.length?l:ST.DEFAULT_WIRES.slice();};
 ST.addWire=function(v){const w=ST.wireStd(v);if(!w)return '';const l=ST.wires();if(!l.includes(w)){l.push(w);ST.set(ST.K.wires,l);}return w;};
 ST.capNum=s=>{const m=String(s||'').match(/(\d+(?:\.\d+)?)/);return m?+m[1]:null;};
-ST.typeKey=t=>String(t||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+ST.typeKey=t=>{const k=String(t||'').toUpperCase().replace(/[^A-Z0-9]/g,'');return k==='ASSP'?'AS':k;};   // 1.40.0: the testing machine writes ASSP for AS
 const pk=n=>String(n||'').toUpperCase().replace(/^M\/S\.?\s*/,'').replace(/[^A-Z0-9]/g,'');
 ST.cells=()=>ST.get(ST.K.cells,[]);
 // 1.12.1: MANUAL beats AUTO — a client changed by hand is used as it is (no name matching / alias)
@@ -460,6 +460,29 @@ ST.allocate=function(){const out={},cells=ST.cells(),orders=ST.orders().filter(o
   cells.forEach(c=>{if(out[c.sn]||c.orderFix||c.invoiceFix)return;const p=ST.cellParty(c);if(!p)return;const td=String(c.testDate||'').slice(0,10);if(!td)return;
     const e=sales.find(x=>ST.sameParty(x.party,p)&&x.date>=td&&ST.daysBetween(td,x.date)<=45);if(e)out[c.sn]={invoiceNo:e.invoiceNo,invDate:e.date,byInvoice:true};});
   return out;};
+/* 1.40.0: which serial numbers belong on which SALES BILL.
+   A number is put on a bill only when it fits: same party, tested not later than the bill, same type (ALC / DLC / AS / DS), same wire when the bill tells it, and never more than the billed pieces.
+   Order-linked load cells first, then by date (test up to 45 days before the bill). Put on a bill by hand = always there. One serial number is on one bill only.
+   → {bill id: {cells, extra, need, known}}   need = tested-type pieces on the bill, known = the items of the bill are read, extra = linked to its order but not fitting (e.g. 14 tested for 12) */
+ST.lcFam=s=>{const m=String(s||'').toUpperCase().replace(/^ASSP/,'AS').match(/^(ALC|DLC|AS|DS)(?![A-Z])/);return m?m[1]:'';};
+ST.lcWire=s=>{const m=String(s||'').toUpperCase().match(/^(?:ALC|DLC|AS|DS)-([AO])(\d*)(?![A-Z0-9])/);return m?(m[1]==='A'?'ARMOURED':'ORANGE')+(m[2]?' '+(+m[2])+'M':''):'';};
+ST.billMap=function(alloc){const al=alloc||ST.allocate(),out={},by=(a,b)=>String(a.testDate||'').localeCompare(String(b.testDate||''))||String(a.sn).localeCompare(String(b.sn));
+  const orders=ST.orders(),bills=ST.get(ST.K.fin,[]).filter(e=>e.kind==='sale'&&e.invoiceNo).sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))||String(a.invoiceNo).localeCompare(String(b.invoiceNo)));
+  const cells=ST.cells().slice().sort(by),used={},room={},ordOf={};
+  bills.forEach(e=>{const it=Array.isArray(e.items)?e.items.filter(i=>+i.qty>0):[];room[e.id]=it.map(i=>({f:ST.lcFam(i.product),w:ST.lcWire(i.product),n:+i.qty})).filter(i=>i.f);
+    out[e.id]={cells:[],extra:[],need:room[e.id].reduce((s,i)=>s+i.n,0),known:it.length>0};
+    const o=orders.find(o=>o.status!=='cancelled'&&((e.orderNo&&o.orderNo===e.orderNo)||(o.billNo&&String(o.billNo).toUpperCase()===String(e.invoiceNo).toUpperCase())));if(o&&ST.sameParty(o.partyName,e.party))ordOf[e.id]=o.orderNo;});
+  const line=(e,c,exact)=>room[e.id].find(l=>{if(l.n<=0||l.f!==ST.lcFam(c.type))return false;const w=ST.wireStd(c.cable);if(!l.w||!w)return !exact;return w===l.w||(!/\d/.test(l.w)&&w.indexOf(l.w)===0);});
+  const put=(e,c,l)=>{if(l)l.n--;used[c.sn]=1;out[e.id].cells.push(c);};
+  cells.forEach(c=>{const a=al[c.sn];if(!a||!a.manualInv)return;const e=bills.find(x=>String(x.invoiceNo).toUpperCase()===String(a.invoiceNo||'').toUpperCase());if(e)put(e,c,line(e,c,true)||line(e,c,false));});
+  const day=c=>String(c.testDate||'').slice(0,10);
+  bills.forEach(e=>{const ono=ordOf[e.id];if(!ono)return;const mine=cells.filter(c=>!used[c.sn]&&al[c.sn]&&al[c.sn].orderNo===ono);
+    if(!out[e.id].known){mine.forEach(c=>put(e,c));return;}
+    [true,false].forEach(x=>mine.forEach(c=>{if(used[c.sn]||(day(c)&&e.date&&day(c)>e.date))return;const l=line(e,c,x);if(l)put(e,c,l);}));});
+  cells.forEach(c=>{if(used[c.sn]||c.orderFix||!day(c))return;const a=al[c.sn],p=ST.cellParty(c);if(!p||ST.isStock(p)||(a&&a.orderNo&&!bills.some(e=>ordOf[e.id]===a.orderNo)))return;   // its own order is not billed yet: wait for that bill
+    for(const x of [true,false]){const e=bills.find(e=>e.date>=day(c)&&ST.daysBetween(day(c),e.date)<=45&&ST.sameParty(e.party,p)&&line(e,c,x));if(e){put(e,c,line(e,c,x));break;}}});
+  bills.forEach(e=>{const ono=ordOf[e.id];cells.forEach(c=>{const a=al[c.sn];if(!used[c.sn]&&a&&((ono&&a.orderNo===ono)||(!a.orderNo&&a.byInvoice&&String(a.invoiceNo).toUpperCase()===String(e.invoiceNo).toUpperCase()))){out[e.id].extra.push(c);used[c.sn]=1;}});});
+  Object.values(out).forEach(b=>b.cells.sort((a,b)=>String(a.sn).localeCompare(String(b.sn))));return out;};
 ST.sameParty=(a,b)=>{const x=pk(a),y=pk(b);if(!x||!y)return false;return x===y||x.startsWith(y)||y.startsWith(x)||(x.length>=8&&y.length>=8&&x.slice(0,8)===y.slice(0,8));};
 // Everything known about one serial number
 ST.cellInfo=function(sn,alloc){sn=String(sn||'').trim();if(!sn)return null;const c=ST.cells().find(x=>String(x.sn).toUpperCase()===sn.toUpperCase());
