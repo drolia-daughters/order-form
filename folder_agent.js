@@ -315,14 +315,35 @@ FA.auto = function (after) {
   var top1 = true; try { top1 = window.top === window || !window.top.FolderAgent; } catch (e) {}
   if (!top1 || (A && A.enabled && !(A.canApprove && A.canApprove()))) return;
   var go = function () {
-    if (busy) return; if (!list().some(function (x) { return MINE.test(x.folder) && (!x.sentAt || x.state === 'check' || x.open); })) return; busy = true;
-    var work = function () { return FA.run().then(function (r) { if (r.posted && after) after(r); }); };
+    if (busy) return; if (!list().some(function (x) { return MINE.test(x.folder) && (!x.sentAt || x.state === 'check' || x.open || (x.folder === 'lr' && x.lr && !(x.bills || []).length && !x.re)); })) return; busy = true;
+    var work = function () { return FA.run().then(function (r) { if (r.posted && after) after(r); return FA.reread(); }); };
     var p = navigator.locks ? navigator.locks.request('sentire-folder-agent', { ifAvailable: true }, function (k) { return k ? work() : null; }) : work();
     Promise.resolve(p).catch(function (e) { console.warn('folder agent', e); }).then(function () { busy = false; });
   };
   var soon, later = function () { clearTimeout(soon); soon = setTimeout(go, 1500); };
   if (A && A.enabled) { if (window.SentireSync && SentireSync.isReady()) later(); document.addEventListener('st-ready', later); document.addEventListener('st-sync', later); } else later();
   window.addEventListener('storage', function (e) { if (/^(fin_migration|jw_moves|jw_parties|fin_entries|inv_grn|repairs_jobs)$/.test(e.key || '')) later(); });
+};
+// 1.44.0: an L.R. JPEG added by hand beside its bill (Accounts → Sales): the bill is known, so it is posted for sure
+FA.addToBill = async function (e, file, lr, date) {
+  var c = client(); if (!c) throw new Error('Log in first — the copy is saved online.');
+  var id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6), path = 'migration/lr/' + id + '_' + file.name.replace(/[^A-Za-z0-9._-]+/g, '_');
+  var r = await c.storage.from('invoices').upload(path, file, { upsert: false, contentType: file.type || 'image/jpeg' }); if (r.error) throw new Error(r.error.message);
+  var x = { id: id, folder: 'lr', name: file.name, size: file.size, type: file.type || '', path: path, at: new Date().toISOString(), by: me(), src: 'bill', state: 'posted', sentAt: new Date().toISOString(), sentBy: me(), party: e.party, bills: [e.invoiceNo], lr: lr, lrDate: date, job: '' };
+  var o = orderOfBill(e), w = o ? canTake(o) : 'none', to = '';
+  if (o && !w) { putLR(o, lr, date, x); to = o.orderNo; } else if (o && w === 'has') { var J = ST.jobs(), j = J.find(function (y) { return y.orderRef === o.orderNo; }); if (o.lrNumber === lr) { to = o.orderNo; if (j && !j.lrFile) { j.lrFile = path; ST.set('prod_jobs', J); } } }
+  else if (o && (w === 'open' || w === 'part')) x.open = 1;
+  x.note = 'L.R. ' + lr + ' · ' + ST.fmtDate(date) + (to ? ' → ' + to : ' · kept with bill ' + e.invoiceNo) + (w === 'has' && o.lrNumber !== lr ? ' (' + o.orderNo + ' has L.R. ' + o.lrNumber + ', not changed)' : ''); var l = list(); l.push(x); put(KEY, l); return x;
+};
+FA.readLR = async function (file, from) { var t = await InvoiceEngine.pdfText(file); return { lr: lrNoOf(t, file.name), date: lrDateOf(t, file.name, from) }; };
+// old L.R. copies were read sideways and kept only under the client: read them once more, upright, to find their bill. The number typed by hand stays.
+FA.reread = async function () {
+  var l = list().filter(function (x) { return x.folder === 'lr' && x.state === 'posted' && x.lr && x.path && !(x.bills || []).length && !x.re; }).slice(0, 3);
+  for (var i = 0; i < l.length; i++) {
+    var x = l[i], t = ''; try { t = await InvoiceEngine.pdfText(new File([await blobOf(x)], x.name, { type: x.type || 'image/jpeg' })); } catch (e) { if (!/could not be read/i.test(e.message)) continue; }
+    var all = saleBills(), b = billsOn(t).map(function (n) { return all.filter(function (e) { return billNo(e.invoiceNo) === n && sureBill(e, t) && (!x.party || ST.sameParty(e.party, x.party)); })[0]; }).filter(Boolean).map(function (e) { return e.invoiceNo; });
+    upd(x.id, function (y) { y.re = 1; if (t) y.text = String(t).slice(0, 20000); if (b.length) { y.bills = b; y.note = String(y.note || '') + ' · bill ' + b.join(', '); } });
+  }
 };
 Object.assign(FA, { lines: lines, norm: norm, keysOf: keysOf, fmtFor: fmtFor, learn: learn, pick: pick, guessLR: guessLR, guessDate: guessDate, toISO: toISO, parties: parties, partyIn: partyIn, trOf: trOf, waitingLR: waitingLR, textOf: textOf, blobOf: blobOf, putLR: putLR, lrOne: lrOne, inOne: inOne, way: way, jwOne: jwOne, qtysOf: qtysOf });
 })();
