@@ -4,12 +4,13 @@
    L.R. IN (1.42.0) → goods coming to us, never a sales order. From a customer = Repairs & Warranty; from a supplier = his PO / GRN.
    JW bill    → a job worker's bill = his process is finished. Goods already moved on by hand: the bill is only noted on that challan.
                 Otherwise the goods go to the next place, when that item always went to the same place before.
+   WHATSAPP (1.43.0, folder 'mix') → everything together; it is first sorted into L.R. OUT, L.R. IN or JW, then posted as above.
    Anything that is not sure stays "needs you" and nothing is changed. What was entered by hand is never overwritten.
    Runs for the Admin, Sub Admin and approvers, on the Main Page (or a page opened alone), one window at a time. */
 (function () {
 var FA = window.FolderAgent = {};
 var KEY = 'fin_migration', FMT = 'fin_mig_formats', MK = 'jw_moves', PK = 'jw_parties', HOME = 'Baroda Factory', OWN = ['Baroda Factory', 'Ahmedabad Factory'];
-var A = window.SentireAuth, MINE = /^(lr|lrin|jw)$/;
+var A = window.SentireAuth, MINE = /^(lr|lrin|jw|mix)$/;
 function get(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
 function put(k, v) { localStorage.setItem(k, JSON.stringify(v)); }
 function list() { return get(KEY, []); }
@@ -251,6 +252,44 @@ FA.askJW = async function (id) {
 };
 FA.pendingJW = function () { return list().filter(function (x) { return x.folder === 'jw' && (!x.sentAt || x.state === 'check'); }); };
 
+/* ───── mixed papers from WhatsApp: which is which? (1.43.0) ───── */
+var HOME_RE = /VADODARA|BARODA|BARDOA|BARODDA|\bVDR\b|\bBRD\b|\bBRC\b|AJWA|DASHRATH|SAYAJIPURA/;
+// where the goods travel: 'out' = from Vadodara, 'in' = to Vadodara, '' = not read or both
+function way(t) {
+  var o = 0, i = 0;
+  String(t || '').toUpperCase().split('\n').forEach(function (l) {
+    var m = l.match(/^(.*?)(?:^|[\s|(])(?:TO|T0|10|70)\s*[.:]\s*(?:BRANCH\s*)?([A-Z][A-Z .,\-]{2,24})/);      // a photo often gives 10. or 70. for TO:
+    if (m) { var a = HOME_RE.test(m[1]), b = HOME_RE.test(m[2]); if (a && !b) o++; if (b && !a) i++; return; }
+    var f = l.match(/\bFROM\s*[.:]?\s*(?:BRANCH\s*)?(.{3,24})/); if (f && HOME_RE.test(f[1])) o++;
+  });
+  return o && !i ? 'out' : i && !o ? 'in' : '';
+}
+function count(t, l) { var U = String(t || '').toUpperCase(); return l.filter(function (r) { return r.test(U); }).length; }
+FA.sort = function (x) {          // → { to: 'lr' | 'lrin' | 'jw' | 'done' | '', why }
+  var t = x.text || '', fn = ' ' + x.name.replace(/\.[a-z]+$/i, '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ') + ' ';
+  if (/ (JW|JOB ?WORK) /.test(fn)) return { to: 'jw' }; if (/ (OUT|OUTWARD) /.test(fn)) return { to: 'lr' }; if (/ (IN|INWARD) /.test(fn)) return { to: 'lrin' };
+  var bill = count(t, [/TAX\s*INVOICE/, /\bHSN/, /\bIRN\b/, /ACK\.? ?NO/, /DELIVERY\s*CHALLAN/, /JOB\s*WORK/, /BILL OF SUPPLY/, /AUTHORI[SZ]ED SIGNATORY/]);
+  var lr = count(t, [/CONSIGNOR/, /CONSIGNEE/, /BOOKING/, /FREIGHT/, /ARTICLES?|PACKAGES?|\bPKGS?/, /LOGISTICS|TRANSPORT|CARGO|ROADWAYS|TRAVELS|CARRIERS|COURIER|EXPRESS/, /HAMALI|DOOR ?DEL|GODOWN/, /\bL\.?R\.? ?NO|\bG\.?[RC]\.? ?NO|DOCKET|BILTY/, /OWNER'?S? RISK/, /TO ?PAY/]);
+  var own = saleBills().find(function (e) { return billsOn(t).indexOf(billNo(e.invoiceNo)) >= 0 && sureBill(e, t); });
+  if (lr >= 2 && (bill === 0 || lr >= bill + 3)) {
+    var w = way(t); if (w === 'in') return own ? { to: '', why: 'It comes to Vadodara, but our bill ' + own.invoiceNo + ' is on it' } : { to: 'lrin' };
+    if (w === 'out' || own) return { to: 'lr' }; return { to: '', why: 'It is an L.R., but IN or OUT could not be read' };
+  }
+  if (bill >= 1) {
+    var S = norm(t), at = S.indexOf('SENTIRE'), v = jwVendor(x), vw = v ? S.indexOf((String(v).toUpperCase().match(/[A-Z]{4,}/) || [''])[0]) : -1;
+    if (own && at >= 0 && (vw < 0 || at < vw)) return { to: 'done', why: 'Our own sales bill ' + own.invoiceNo + ' — it already comes from Tally' };
+    if (v && (at < 0 || (vw >= 0 && vw < at))) return { to: 'jw' };
+    return { to: '', why: 'It is a bill, but not of a known job worker' };
+  }
+  return { to: '', why: 'Could not be recognised' };
+};
+function place(x, to) { upd(x.id, function (y) { y.folder = to; y.mix = 1; delete y.state; delete y.note; delete y.sentAt; delete y.sentBy; }); return list().find(function (y) { return y.id === x.id; }); }
+FA.askMix = async function (id) {
+  var x = list().find(function (y) { return y.id === id; }); if (!x) return false;
+  var r = await ST.modal({ title: '📂 What is it? — ' + ST.esc(x.name), sub: 'Choose once. It is then posted from that folder.', buttons: [{ label: 'Cancel', value: null }, { label: '🚚 L.R. OUT', value: 'lr' }, { label: '📥 L.R. IN', value: 'lrin' }, { label: '🔧 Job work', value: 'jw' }, { label: '📁 Other', value: 'other' }] });
+  if (!r) return false; if (r !== x.folder) place(x, r); if (r !== 'other') await FA.run([id]); return true;
+};
+
 /* ───── running ───── */
 var busy = false;
 // read = also read new files (a photo takes some seconds); without it only what was read before is matched again
@@ -261,9 +300,10 @@ FA.run = async function (ids, say) {
     if (!x.text && !(x.jw && x.jw.set) && !(x.inw && x.inw.set) && !x.open) {
       if (x.state === 'check' && !ids && (x.tries || 0) >= 3) continue;
       if (say) say('Reading ' + x.name + '… (' + (i + 1) + ' of ' + l.length + ') — photos take a few seconds');
-      try { await textOf(x); res.read++; } catch (e) { upd(x.id, function (y) { y.tries = (y.tries || 0) + 1; }); ask(x, 'Could not read: ' + e.message + ' — type it once'); res.check++; if (!billsOn(x.name).length && x.folder === 'lr') continue; }
+      try { await textOf(x); res.read++; } catch (e) { upd(x.id, function (y) { y.tries = (y.tries || 0) + 1; }); ask(x, 'Could not read: ' + e.message + ' — type it once'); res.check++; if (!billsOn(x.name).length && (x.folder === 'lr' || x.folder === 'mix')) continue; }
     }
     x = list().find(function (y) { return y.id === x.id; }); if (!x || (x.sentAt && x.state !== 'check' && !x.open)) continue;      // meanwhile done by somebody else
+    if (x.folder === 'mix') { var s = FA.sort(x); if (s.to === 'done') { done(x, s.why); res.posted++; continue; } if (!s.to) { ask(x, s.why + ' — press Choose'); res.check++; continue; } x = place(x, s.to); }
     try { ({ lr: lrOne, lrin: inOne, jw: jwOne })[x.folder](x); } catch (e) { console.warn('folder agent', x.name, e); ask(x, 'Could not be posted: ' + e.message); }
     var y = list().find(function (z) { return z.id === x.id; }) || {}; if (y.state === 'posted') { if (x.state !== 'posted') res.posted++; } else res.check++;
   }
@@ -282,5 +322,5 @@ FA.auto = function (after) {
   if (A && A.enabled) { if (window.SentireSync && SentireSync.isReady()) later(); document.addEventListener('st-ready', later); document.addEventListener('st-sync', later); } else later();
   window.addEventListener('storage', function (e) { if (/^(fin_migration|jw_moves|jw_parties|fin_entries|inv_grn|repairs_jobs)$/.test(e.key || '')) later(); });
 };
-Object.assign(FA, { lines: lines, norm: norm, keysOf: keysOf, fmtFor: fmtFor, learn: learn, pick: pick, guessLR: guessLR, guessDate: guessDate, toISO: toISO, parties: parties, partyIn: partyIn, trOf: trOf, waitingLR: waitingLR, textOf: textOf, blobOf: blobOf, putLR: putLR, lrOne: lrOne, inOne: inOne, jwOne: jwOne, qtysOf: qtysOf });
+Object.assign(FA, { lines: lines, norm: norm, keysOf: keysOf, fmtFor: fmtFor, learn: learn, pick: pick, guessLR: guessLR, guessDate: guessDate, toISO: toISO, parties: parties, partyIn: partyIn, trOf: trOf, waitingLR: waitingLR, textOf: textOf, blobOf: blobOf, putLR: putLR, lrOne: lrOne, inOne: inOne, way: way, jwOne: jwOne, qtysOf: qtysOf });
 })();
