@@ -281,9 +281,11 @@ FA.sort = function (x) {          // → { to: 'lr' | 'lrin' | 'jw' | 'done' | '
     if (v && (at < 0 || (vw >= 0 && vw < at))) return { to: 'jw' };
     return { to: '', why: 'It is a bill, but not of a known job worker' };
   }
+  // 1.43.1: the office group has ordinary photos too: no word of an L.R. or a bill on it = nothing to post, nobody is asked
+  if (!lr && !bill && !own) return { to: 'done', skip: 1, why: 'Ordinary photo, nothing posted. If it is an L.R. or a bill, press Choose' };
   return { to: '', why: 'Could not be recognised' };
 };
-function place(x, to) { upd(x.id, function (y) { y.folder = to; y.mix = 1; delete y.state; delete y.note; delete y.sentAt; delete y.sentBy; }); return list().find(function (y) { return y.id === x.id; }); }
+function place(x, to) { upd(x.id, function (y) { y.folder = to; y.mix = 1; delete y.skip; delete y.state; delete y.note; delete y.sentAt; delete y.sentBy; }); return list().find(function (y) { return y.id === x.id; }); }
 FA.askMix = async function (id) {
   var x = list().find(function (y) { return y.id === id; }); if (!x) return false;
   var r = await ST.modal({ title: '📂 What is it? — ' + ST.esc(x.name), sub: 'Choose once. It is then posted from that folder.', buttons: [{ label: 'Cancel', value: null }, { label: '🚚 L.R. OUT', value: 'lr' }, { label: '📥 L.R. IN', value: 'lrin' }, { label: '🔧 Job work', value: 'jw' }, { label: '📁 Other', value: 'other' }] });
@@ -300,10 +302,10 @@ FA.run = async function (ids, say) {
     if (!x.text && !(x.jw && x.jw.set) && !(x.inw && x.inw.set) && !x.open) {
       if (x.state === 'check' && !ids && (x.tries || 0) >= 3) continue;
       if (say) say('Reading ' + x.name + '… (' + (i + 1) + ' of ' + l.length + ') — photos take a few seconds');
-      try { await textOf(x); res.read++; } catch (e) { upd(x.id, function (y) { y.tries = (y.tries || 0) + 1; }); ask(x, 'Could not read: ' + e.message + ' — type it once'); res.check++; if (!billsOn(x.name).length && (x.folder === 'lr' || x.folder === 'mix')) continue; }
+      try { await textOf(x); res.read++; } catch (e) { if (x.folder === 'mix' && /photo could not be read/i.test(e.message)) { done(x, 'Ordinary photo, nothing posted. If it is an L.R. or a bill, press Choose', { skip: 1 }); continue; } upd(x.id, function (y) { y.tries = (y.tries || 0) + 1; }); ask(x, 'Could not read: ' + e.message + ' — type it once'); res.check++; if (!billsOn(x.name).length && (x.folder === 'lr' || x.folder === 'mix')) continue; }
     }
     x = list().find(function (y) { return y.id === x.id; }); if (!x || (x.sentAt && x.state !== 'check' && !x.open)) continue;      // meanwhile done by somebody else
-    if (x.folder === 'mix') { var s = FA.sort(x); if (s.to === 'done') { done(x, s.why); res.posted++; continue; } if (!s.to) { ask(x, s.why + ' — press Choose'); res.check++; continue; } x = place(x, s.to); }
+    if (x.folder === 'mix') { var s = FA.sort(x); if (s.to === 'done') { done(x, s.why, s.skip ? { skip: 1 } : {}); if (!s.skip) res.posted++; continue; } if (!s.to) { ask(x, s.why + ' — press Choose'); res.check++; continue; } x = place(x, s.to); }
     try { ({ lr: lrOne, lrin: inOne, jw: jwOne })[x.folder](x); } catch (e) { console.warn('folder agent', x.name, e); ask(x, 'Could not be posted: ' + e.message); }
     var y = list().find(function (z) { return z.id === x.id; }) || {}; if (y.state === 'posted') { if (x.state !== 'posted') res.posted++; } else res.check++;
   }

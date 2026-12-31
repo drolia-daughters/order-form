@@ -93,6 +93,7 @@ function openFolder(k) { cur = k; renderFolders(); renderPanel(); }
 function status(f, x) {
   if (x.state === 'check') return '<span class="tag t-chk">needs you</span><div class="dim">' + esc(x.note || '') + '</div>';
   if (f.to === 'accounts' && x.waiting) return '<span class="tag t-new">sent to Accounts — waiting for the result</span><div class="dim">' + esc(when(x.sentAt)) + (x.sentBy ? ' · ' + esc(x.sentBy) : '') + '</div>';
+  if (x.skip) return '<span class="tag t-new">ordinary photo</span><div class="dim">' + esc(x.note) + '</div>';
   if (x.sentAt) return '<span class="tag t-sent">✓ ' + (f.to === 'accounts' || f.to === 'bank' ? 'migrated' : 'posted') + '</span><div class="dim">' + esc(x.note ? x.note + ' · ' : '') + esc(when(x.sentAt)) + (x.sentBy ? ' · ' + esc(x.sentBy) : '') + '</div>';
   return '<span class="tag t-new">new — not migrated yet</span>';
 }
@@ -103,7 +104,7 @@ function renderPanel() {
   var target = { accounts: 'Accounts (Sales / Purchase)', bank: 'Smart Finance (bank entries)', mix: 'L.R. OUT, L.R. IN or JW bills, after sorting them', lr: 'the despatched order of the bill (L.R. no. and date)', lrin: 'Repairs & Warranty (service) or the GRN of the supplier (purchase)', jw: 'Job Work (goods go to the next process)', other: 'the party it belongs to' }[f.to];
   $('panel').innerHTML =
     '<div class="bar"><h2>' + f.ic + ' ' + esc(f.name) + '</h2><span class="sp"></span><button class="btn ok" id="migBtn" onclick="migrate()" ' + (pend ? '' : 'disabled') + '>🔄 Migrate' + (pend ? ' ' + pend + ' new file' + (pend > 1 ? 's' : '') : '') + '</button></div>' +
-    '<div class="dim">Migrate reads the new files and posts them to ' + target + '. A file is never posted twice.' + (/^(lr|lrin|jw|mix)$/.test(f.k) ? ' <b>Files of the ' + ({ lr: 'LR NO OUT', lrin: 'LR NO IN', jw: 'JW', mix: 'WHATSAPP' })[f.k] + ' folder on the accounts PC come here and are posted by themselves.</b>' : '') + '</div>' +
+    '<div class="dim">Migrate reads the new files and posts them to ' + target + '. A file is never posted twice.' + (/^(lr|lrin|jw|mix)$/.test(f.k) ? ' <b>Files of the ' + ({ lr: 'LR NO OUT', lrin: 'LR NO IN', jw: 'JW', mix: 'OFF. GRP WA (or WHATSAPP)' })[f.k] + ' folder on the accounts PC come here and are posted by themselves.</b>' : '') + '</div>' +
     (f.k === 'sales' ? '<label style="display:flex;gap:8px;align-items:center;margin:10px 0;padding:10px 12px;border:1px solid var(--border,#333);border-radius:8px;cursor:pointer;"><input type="checkbox" style="width:auto" ' + (localStorage.getItem('mig_sales_old') === '1' ? 'checked' : '') + ' onchange="localStorage.setItem(\'mig_sales_old\', this.checked ? \'1\' : \'0\'); renderPanel()"><span><b>📜 Old Tally bills</b> — post to Sales invoices only, don\'t look for order sheets or production jobs. Bills of AKRITI SALES CORPORATION, PUNAM SALES and AMBER INDUSTRIES are always left out.</span></label>' : '') +
     '<div class="drop" id="drop"><div style="font-size:26px">' + f.ic + '</div><b>Click or drop files here</b><div class="dim" style="margin-top:4px">' + esc(f.hint) + '</div></div>' +
     '<input type="file" id="file" multiple accept="' + esc(f.accept) + '" style="display:none">' +
@@ -111,7 +112,7 @@ function renderPanel() {
     (l.length ? '<table><tr><th>File</th><th>Size</th><th>Saved</th><th>Status</th><th></th></tr>' + l.map(function (x) {
       return '<tr><td>📄 ' + esc(x.name) + (x.party ? '<div class="dim">' + esc(x.party) + (x.docType ? ' · ' + esc(x.docType) : '') + '</div>' : '') + '</td><td>' + esc(size(x.size || 0)) + '</td><td>' + esc(when(x.at)) + (x.by ? '<div class="dim">' + esc(x.by) + '</div>' : '') + '</td><td>' + status(f, x) + '</td><td style="white-space:nowrap">' +
         '<button class="btn sm" onclick="viewFile(\'' + x.id + '\')">👁 View</button> ' +
-        ((f.to === 'accounts' || f.to === 'lr' || f.to === 'other' || ((f.to === 'jw' || f.to === 'lrin' || f.to === 'mix') && !x.sentAt)) ? '<button class="btn sm teach" onclick="teach(\'' + x.id + '\')">🎓 ' + (f.to === 'mix' ? 'Choose' : f.to === 'jw' || f.to === 'lrin' ? 'Fill' : x.sentAt ? 'Change' : 'Teach') + '</button> ' : '') +
+        ((f.to === 'accounts' || f.to === 'lr' || f.to === 'other' || ((f.to === 'jw' || f.to === 'lrin' || f.to === 'mix') && (!x.sentAt || x.skip))) ? '<button class="btn sm teach" onclick="teach(\'' + x.id + '\')">🎓 ' + (f.to === 'mix' ? 'Choose' : f.to === 'jw' || f.to === 'lrin' ? 'Fill' : x.sentAt ? 'Change' : 'Teach') + '</button> ' : '') +
         (x.mix && !x.sentAt && f.to !== 'mix' ? '<button class="btn sm" title="Wrong folder? Choose the right one" onclick="moveMix(\'' + x.id + '\')">↔ Folder</button> ' : '') +
         ((f.to === 'accounts' || f.to === 'bank') && x.sentAt ? '<button class="btn sm" title="Send this file to migration again" onclick="migrate(\'' + x.id + '\')">🔄 Again</button> ' : '') +
         (canDel ? '<button class="btn sm red" onclick="delFile(\'' + x.id + '\')">🗑</button>' : '') + '</td></tr>';
