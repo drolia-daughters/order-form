@@ -1,6 +1,7 @@
-/* 1.41.0: 📂 → 🚚 / 🔧  The two folders inside the Tally export folder of the accounts PC, read and posted by themselves.
-   Sentire Tally Sender puts every file of the folder "LR" and of the folder "JW" in fin_migration (folder 'lr' / 'jw', src 'folder').
+/* 1.41.0: 📂 → 🚚 / 🔧  The folders inside the Tally export folder of the accounts PC, read and posted by themselves.
+   Sentire Tally Sender puts every file in fin_migration (src 'folder'): "LR NO OUT" → folder 'lr', "LR NO IN" → 'lrin', "JW" → 'jw'.
    L.R. copy  → bill number on the L.R. (or in the file name) → its order: L.R. no. + date are posted. Without a bill number: the only despatched job of that client.
+   L.R. IN (1.42.0) → goods coming to us, never a sales order. From a customer = Repairs & Warranty; from a supplier = his PO / GRN.
    JW bill    → a job worker's bill = his process is finished. Goods already moved on by hand: the bill is only noted on that challan.
                 Otherwise the goods go to the next place, when that item always went to the same place before.
    Anything that is not sure stays "needs you" and nothing is changed. What was entered by hand is never overwritten.
@@ -8,7 +9,7 @@
 (function () {
 var FA = window.FolderAgent = {};
 var KEY = 'fin_migration', FMT = 'fin_mig_formats', MK = 'jw_moves', PK = 'jw_parties', HOME = 'Baroda Factory', OWN = ['Baroda Factory', 'Ahmedabad Factory'];
-var A = window.SentireAuth;
+var A = window.SentireAuth, MINE = /^(lr|lrin|jw)$/;
 function get(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
 function put(k, v) { localStorage.setItem(k, JSON.stringify(v)); }
 function list() { return get(KEY, []); }
@@ -129,6 +130,54 @@ function lrOne(x) {
   return ask(x, (nos.length ? 'Bill GST' + nos.join(', ') + ' is not in Accounts, or does not fit this L.R.' : 'No bill number found on it') + (lr ? '' : ' · L.R. number not read') + (p ? ' · ' + p : '') + ' — type it once', { lrGuess: lr, dateGuess: lrDateOf(t, x.name, ''), party: p || x.party || '' });
 }
 
+/* ───── L.R. IN: service and purchases (1.42.0) ───── */
+var RK = 'repairs_jobs', PO = 'inv_po', GRN = 'inv_grn';
+function suppliers() { var s = {}; Object.keys(get('ordersheet_vendors', {}) || {}).forEach(function (n) { s[n] = 1; }); get(PO, []).concat(get(GRN, [])).forEach(function (p) { if (p.vendor) s[p.vendor] = 1; }); get(PK, []).forEach(function (p) { if (p.name) s[p.name] = 1; }); return Object.keys(s); }
+function customers() { var s = {}; get(ST.K.parties, []).forEach(function (n) { s[n] = 1; }); Object.keys(ST.clients() || {}).forEach(function (n) { s[n] = 1; }); get(RK, []).forEach(function (r) { if (r.party) s[r.party] = 1; }); return Object.keys(s); }
+// the sender on the paper: exactly one known name (we are the consignee ourselves)
+function senders(t, l) { var h = l.filter(function (n) { return n && !/^SENTIRE/i.test(n) && nameIn(n, t); }), full = h.filter(function (n) { return norm(t).indexOf(norm(n).replace(/(PVTLTD|PRIVATELIMITED|LIMITED|LTD|LLP)$/, '')) >= 0; }); h = full.length ? full : h; return h.filter(function (n, i) { return !h.some(function (m, j) { return j < i && ST.sameParty(m, n); }); }); }
+function near(a, b, lo, hi) { var n = a && b ? ST.daysBetween(a, String(b).slice(0, 10)) : null; return n != null && n >= lo && n <= hi; }
+function articles(t) { var m = String(t || '').match(/(?:Articles?|Packages?|Pkgs?|No\.? of (?:Articles?|Packages?|Boxes))\s*[:\-]?\s*(\d{1,3})\b/i); return m ? +m[1] : 0; }
+function inOne(x) {
+  var I = x.inw || {}, t = x.text || '', T = x.name.replace(/[_\-]+/g, ' ') + '\n' + t, lr = I.set ? I.lr : lrNoOf(t, x.name), d = I.set ? I.date : lrDateOf(t, x.name, ''), kind = I.set ? I.kind : '', p = I.set ? I.party : '';
+  if (!I.set) {
+    var C = senders(T, customers()), S = senders(T, suppliers());
+    if (!kind && S.length === 1 && !C.length) { kind = 'purchase'; p = S[0]; } else if (!kind && C.length === 1 && !S.length) { kind = 'service'; p = C[0]; }
+    else p = C.length + S.length === 1 || (C.length === 1 && S.length === 1 && ST.sameParty(C[0], S[0])) ? (S[0] || C[0]) : '';
+  }
+  var info = I.set ? I : { lr: lr, date: d, kind: kind, party: p, n: articles(t) }, more = { inw: info, party: p, lrGuess: lr, dateGuess: d };
+  if (!lr || !d || !kind || !p) return ask(x, 'L.R. IN — ' + [!lr && 'L.R. number', !d && 'date', !p && 'sender', p && !kind && 'service or purchase (' + p + ' is both customer and supplier)'].filter(Boolean).join(', ') + ' not clear. Fill it once', more);
+  var ours = I.set ? null : saleBills().find(function (e) { return billsOn(t).indexOf(billNo(e.invoiceNo)) >= 0 && sureBill(e, t); });
+  if (ours) return ask(x, 'Our own sales bill ' + ours.invoiceNo + ' (' + ours.party + ') is on it — it looks like an outward L.R. Keep it in LR NO OUT, or press Fill', more);
+  var twin = list().find(function (y) { return y.id !== x.id && y.folder === 'lrin' && y.state === 'posted' && y.lr === lr; }); if (twin && !x.open) return done(x, 'Same L.R. as ' + twin.name + ' — nothing posted again', { party: p });
+  var txt = 'L.R. ' + lr + ' · ' + ST.fmtDate(d) + ' · ' + p, put1 = function (o) { o.lrNo = lr; o.lrDate = d; o.lrFile = x.path; };
+  if (kind === 'service') {
+    var R = get(RK, []), h = R.filter(function (r) { return r.lrNo === lr && ST.sameParty(r.party, p); })[0];
+    if (h) return done(x, txt + ' → repair ' + h.rma, { party: p, lr: lr, lrDate: d, inw: info, job: h.rma });
+    var c = R.filter(function (r) { return !r.lrNo && ST.sameParty(r.party, p) && near(d, r.received, -1, 20); });
+    if (c.length > 1) return ask(x, txt + ' — fits more than one repair (' + c.map(function (r) { return r.rma; }).join(', ') + ')', more);
+    if (c.length) { put1(c[0]); c[0].updatedAt = new Date().toISOString(); put(RK, R); return done(x, txt + ' → repair ' + c[0].rma, { party: p, lr: lr, lrDate: d, inw: info, job: c[0].rma }); }
+    if (!I.set && ST.daysBetween(d, ST.today()) > 30) return ask(x, txt + ' — older than 30 days and no repair is entered for it. Press Fill to make one', more);
+    var y = String(new Date().getFullYear()), mx = 0; R.forEach(function (r) { var m = String(r.rma || '').match(/RMA-\d{4}-(\d+)/); if (m) mx = Math.max(mx, +m[1]); });
+    var n = info.n || 1, r = { id: 'replr' + x.id, rma: 'RMA-' + y + '-' + String(mx + 1).padStart(4, '0'), received: d, party: p, phone: (ST.client(p) || {}).phone || '', items: [{ type: 'BOX', qty: n }], product: 'BOX ×' + n, lcno: '', qty: n, orderNo: '', saleDate: '', warranty: 'unknown', reported: '', category: '', found: '', action: '', parts: '', tech: '', charge: 0, status: 'Received', dispatched: '', remarks: 'By itself from the L.R. copy (date = L.R. date). Load cells to be counted at checking.', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), auto: true }; put1(r);
+    if (!R.some(function (z) { return z.id === r.id; })) { R.push(r); put(RK, R); }
+    return done(x, txt + ' → new repair ' + r.rma + ' (' + n + ' box)', { party: p, lr: lr, lrDate: d, inw: info, job: r.rma });
+  }
+  var G = get(GRN, []), g = G.filter(function (z) { return z.lrNo === lr && ST.sameParty(z.vendor, p); }); if (!g.length) g = G.filter(function (z) { return !z.lrNo && ST.sameParty(z.vendor, p) && near(d, z.date, -1, 30); });
+  if (g.length > 1) return ask(x, txt + ' — fits more than one GRN (' + g.map(function (z) { return z.grnNo; }).join(', ') + ')', more);
+  if (g.length) { if (g[0].lrNo !== lr) { put1(g[0]); put(GRN, G); } return done(x, txt + ' → ' + g[0].grnNo, { party: p, lr: lr, lrDate: d, inw: info, job: g[0].grnNo, open: 0 }); }
+  var po = get(PO, []).filter(function (z) { return z.status !== 'Cancelled' && ST.sameParty(z.vendor, p); }).sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); })[0];
+  return done(x, txt + ' — goods coming' + (po ? ' against ' + po.poNo : ', no PO found for this supplier') + '. Joins the GRN by itself when it is made', { party: p, lr: lr, lrDate: d, inw: info, job: po ? po.poNo : '', open: 1 });
+}
+FA.incoming = function () { return list().filter(function (x) { return x.folder === 'lrin' && x.open && x.state === 'posted'; }); };
+FA.askIn = async function (id) {
+  var x = list().find(function (y) { return y.id === id; }); if (!x) return false; var E = ST.esc, I = x.inw || {}, all = customers().concat(suppliers()).filter(function (n, i, a) { return a.indexOf(n) === i; }).sort();
+  var r = await ST.modal({ title: '📥 L.R. IN — ' + E(x.name), sub: 'Fill it from the L.R. copy.',
+    html: '<label>What is it?</label><select id="fi_k"><option value="">Choose</option><option value="service"' + (I.kind === 'service' ? ' selected' : '') + '>Service — goods of a customer for repair</option><option value="purchase"' + (I.kind === 'purchase' ? ' selected' : '') + '>Purchase — goods from a supplier</option></select><label>Sender (customer / supplier)</label><input id="fi_p" list="fi_l" value="' + E(I.party || x.party || '') + '"><datalist id="fi_l">' + all.map(function (n) { return '<option value="' + E(n) + '">'; }).join('') + '</datalist><label>L.R. number</label><input id="fi_n" value="' + E(I.lr || x.lrGuess || '') + '"><label>L.R. date</label><input id="fi_d" type="date" value="' + E(I.date || x.dateGuess || '') + '"><label>Number of boxes</label><input id="fi_q" type="number" min="1" value="' + E(I.n || '') + '">',
+    buttons: [{ label: 'Cancel', value: null }, { label: '✓ Save & post', cls: 'ok', onClick: function (ov, err) { var q = function (i) { return ov.querySelector('#' + i).value.trim(); }, m = !q('fi_k') ? 'Choose service or purchase.' : !q('fi_p') ? 'Type or pick the sender.' : !q('fi_n') ? 'Type the L.R. number.' : !q('fi_d') ? 'Choose the L.R. date.' : ''; if (m) { err.textContent = m; return false; } var p = q('fi_p').toUpperCase(); return { set: 1, kind: q('fi_k'), party: all.find(function (n) { return n.toUpperCase() === p; }) || p, lr: q('fi_n').toUpperCase(), date: q('fi_d'), n: +q('fi_q') || 1 }; } }] });
+  if (!r) return false; upd(id, function (y) { y.inw = r; }); inOne(list().find(function (y) { return y.id === id; })); return true;
+};
+
 /* ───── job-work bills ───── */
 function moves() { return get(MK, []); }
 function isConv(m) { return !!(m.outItem && parseFloat(m.outQty) > 0); }
@@ -206,16 +255,16 @@ FA.pendingJW = function () { return list().filter(function (x) { return x.folder
 var busy = false;
 // read = also read new files (a photo takes some seconds); without it only what was read before is matched again
 FA.run = async function (ids, say) {
-  var res = { read: 0, posted: 0, check: 0 }, l = list().filter(function (x) { return (x.folder === 'lr' || x.folder === 'jw') && (ids ? ids.indexOf(x.id) >= 0 : (!x.sentAt || x.state === 'check' || x.open)); });
+  var res = { read: 0, posted: 0, check: 0 }, l = list().filter(function (x) { return MINE.test(x.folder) && (ids ? ids.indexOf(x.id) >= 0 : (!x.sentAt || x.state === 'check' || x.open)); });
   for (var i = 0; i < l.length; i++) {
     var x = l[i];
-    if (!x.text && !(x.jw && x.jw.set) && !x.open) {
+    if (!x.text && !(x.jw && x.jw.set) && !(x.inw && x.inw.set) && !x.open) {
       if (x.state === 'check' && !ids && (x.tries || 0) >= 3) continue;
       if (say) say('Reading ' + x.name + '… (' + (i + 1) + ' of ' + l.length + ') — photos take a few seconds');
       try { await textOf(x); res.read++; } catch (e) { upd(x.id, function (y) { y.tries = (y.tries || 0) + 1; }); ask(x, 'Could not read: ' + e.message + ' — type it once'); res.check++; if (!billsOn(x.name).length && x.folder === 'lr') continue; }
     }
     x = list().find(function (y) { return y.id === x.id; }); if (!x || (x.sentAt && x.state !== 'check' && !x.open)) continue;      // meanwhile done by somebody else
-    try { (x.folder === 'lr' ? lrOne : jwOne)(x); } catch (e) { console.warn('folder agent', x.name, e); ask(x, 'Could not be posted: ' + e.message); }
+    try { ({ lr: lrOne, lrin: inOne, jw: jwOne })[x.folder](x); } catch (e) { console.warn('folder agent', x.name, e); ask(x, 'Could not be posted: ' + e.message); }
     var y = list().find(function (z) { return z.id === x.id; }) || {}; if (y.state === 'posted') { if (x.state !== 'posted') res.posted++; } else res.check++;
   }
   return res;
@@ -224,14 +273,14 @@ FA.auto = function (after) {
   var top1 = true; try { top1 = window.top === window || !window.top.FolderAgent; } catch (e) {}
   if (!top1 || (A && A.enabled && !(A.canApprove && A.canApprove()))) return;
   var go = function () {
-    if (busy) return; if (!list().some(function (x) { return (x.folder === 'lr' || x.folder === 'jw') && (!x.sentAt || x.state === 'check' || x.open); })) return; busy = true;
+    if (busy) return; if (!list().some(function (x) { return MINE.test(x.folder) && (!x.sentAt || x.state === 'check' || x.open); })) return; busy = true;
     var work = function () { return FA.run().then(function (r) { if (r.posted && after) after(r); }); };
     var p = navigator.locks ? navigator.locks.request('sentire-folder-agent', { ifAvailable: true }, function (k) { return k ? work() : null; }) : work();
     Promise.resolve(p).catch(function (e) { console.warn('folder agent', e); }).then(function () { busy = false; });
   };
   var soon, later = function () { clearTimeout(soon); soon = setTimeout(go, 1500); };
   if (A && A.enabled) { if (window.SentireSync && SentireSync.isReady()) later(); document.addEventListener('st-ready', later); document.addEventListener('st-sync', later); } else later();
-  window.addEventListener('storage', function (e) { if (/^(fin_migration|jw_moves|jw_parties|fin_entries)$/.test(e.key || '')) later(); });
+  window.addEventListener('storage', function (e) { if (/^(fin_migration|jw_moves|jw_parties|fin_entries|inv_grn|repairs_jobs)$/.test(e.key || '')) later(); });
 };
-Object.assign(FA, { lines: lines, norm: norm, keysOf: keysOf, fmtFor: fmtFor, learn: learn, pick: pick, guessLR: guessLR, guessDate: guessDate, toISO: toISO, parties: parties, partyIn: partyIn, trOf: trOf, waitingLR: waitingLR, textOf: textOf, blobOf: blobOf, putLR: putLR, lrOne: lrOne, jwOne: jwOne, qtysOf: qtysOf });
+Object.assign(FA, { lines: lines, norm: norm, keysOf: keysOf, fmtFor: fmtFor, learn: learn, pick: pick, guessLR: guessLR, guessDate: guessDate, toISO: toISO, parties: parties, partyIn: partyIn, trOf: trOf, waitingLR: waitingLR, textOf: textOf, blobOf: blobOf, putLR: putLR, lrOne: lrOne, inOne: inOne, jwOne: jwOne, qtysOf: qtysOf });
 })();
