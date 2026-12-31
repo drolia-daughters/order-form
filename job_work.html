@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="auth_config.js"></script><script src="auth.js"></script><script src="sync.js"></script><script src="wa_logo.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="auth_config.js"></script><script src="auth.js"></script><script src="sync.js"></script><script src="sentire_common.js"></script><script src="wa_logo.js"></script><script src="invoice_engine.js"></script><script src="folder_agent.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Job Work — Sentire Technologies</title>
@@ -351,7 +351,7 @@ function renderWhere(){
     {n:warnings.length,l:'Challans that do not add up',cls:warnings.length?'alert':''}
   ].map(x=>`<div class="stat-card ${x.cls||''}"><div class="num">${x.n}</div><div class="lab">${x.l}</div></div>`).join('');
   const pinfo=Object.fromEntries(g(PK).map(p=>[p.name,p]));const RS=readyItems();
-  let html='';
+  let html=jwBillBox(q);
   if(warnings.length){html+=`<div class="note" style="border-color:rgba(239,68,68,.4);"><b style="color:var(--red);">Check these challans:</b> ${warnings.map(w=>`${esc(w.challan)} takes ${num(w.short)} more “${esc(w.item)}” from ${esc(w.party)} than was with them`).join(' · ')}. Fix the quantity or the party in the Register.</div>`;}
   const shown=parties.filter(p=>!q||p.toLowerCase().includes(q)||rows.some(r=>r.party===p&&r.item.toLowerCase().includes(q)));
   if(!shown.length){html+=`<div class="empty"><b>${rows.length?'Nothing matches your search':'No goods are outside Baroda right now'}</b>${rows.length?'':'When you send goods to a job worker or to Ahmedabad, they will appear here.'}</div>`;}
@@ -367,6 +367,14 @@ function renderWhere(){
       </tbody></table></div></div>`;}
   document.getElementById('wList').innerHTML=html;
 }
+
+// ═══ 1.41.0: bills of job workers (JW folder of the accounts PC). A bill = his process is finished; clear ones move the goods on by themselves, the rest wait here ═══
+function jwBillBox(q){const l=FolderAgent.pendingJW().filter(x=>!q||(x.name+' '+(x.party||'')).toLowerCase().includes(q));if(!l.length)return '';
+  return `<div class="party-card"><div class="party-head"><div><h3>🔧 Job-work bills waiting (${l.length})</h3><div class="proc">These could not be posted by themselves. Fill them once.</div></div></div><div style="overflow-x:auto;"><table><thead><tr><th>Job worker</th><th>Bill file</th><th>What is needed</th><th>Actions</th></tr></thead><tbody>${l.map(x=>{const j=x.jw||{};return `<tr><td><strong>${esc(x.party||'—')}</strong></td><td>${esc(x.name)}</td><td style="white-space:normal;">${esc(x.note||'New, being read')}</td><td><button class="mini" onclick="jwView('${esc(x.id)}')">👁 View</button>${j.finished?`<button class="mini b" onclick="jwNext('${esc(x.id)}')" data-tip="Record where the goods went">→ Next</button>`:''}<button class="mini g" onclick="jwFill('${esc(x.id)}')">🎓 Fill</button></td></tr>`;}).join('')}</tbody></table></div></div>`;}
+async function jwFill(id){if(await FolderAgent.askJW(id)){renderAll();toast('✓ Saved');}}
+async function jwView(id){const x=g('fin_migration').find(y=>y.id===id),c=window.SentireAuth&&SentireAuth.client;if(!x||!c)return;const w=window.open('','_blank');const r=await c.storage.from('invoices').createSignedUrl(x.path,3600);if(r.error){if(w)w.close();alert('Could not open the bill.');return;}if(w)w.location=r.data.signedUrl;}
+function jwNext(id){const x=g('fin_migration').find(y=>y.id===id);if(!x||!x.jw)return;quick('transfer',x.jw.party,x.jw.item,x.jw.qty,x.jw.unit);if(x.jw.date)document.getElementById('m_date').value=x.jw.date;}
+FolderAgent.auto(()=>renderAll());
 
 // ═══ NEW MOVEMENT ═══
 let mType='send',editId=null;
@@ -417,7 +425,7 @@ function saveMove(e){e.preventDefault();const T=TYPES[mType];
     const before=all[i];const changed=diffText(before,m);
     if(changed==='No field changed'){toast('Nothing changed');editId=null;resetMove();showV('register');return false;}
     finishEdit(all,i,before,m,changed);return false;}
-  all.push(m);s(MK,all);
+  all.push(m);s(MK,all);setTimeout(()=>FolderAgent.run(FolderAgent.pendingJW().filter(x=>x.state==='check'&&(x.text||x.jw)).map(x=>x.id)).then(()=>renderAll()),50);
   // Remember the job worker in the master list
   const ps=g(PK);[m.from,m.to].forEach(n=>{if(n&&!isOwn(n)&&!ps.some(p=>p.name===n))ps.push({id:Date.now().toString(36)+n.length,name:n,process:m.process||''});});s(PK,ps);
   toast(editId?'✓ Challan updated':'✓ Challan '+m.challan+' saved');editId=null;resetMove();refreshItems();renderAll();showV('where');return false;}

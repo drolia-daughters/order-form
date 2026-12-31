@@ -471,7 +471,7 @@ ST.billMap=function(alloc){const al=alloc||ST.allocate(),out={},by=(a,b)=>String
   const cells=ST.cells().slice().sort(by),used={},room={},ordOf={};
   bills.forEach(e=>{const it=Array.isArray(e.items)?e.items.filter(i=>+i.qty>0):[];room[e.id]=it.map(i=>({f:ST.lcFam(i.product),w:ST.lcWire(i.product),n:+i.qty})).filter(i=>i.f);
     out[e.id]={cells:[],extra:[],need:room[e.id].reduce((s,i)=>s+i.n,0),known:it.length>0};
-    const o=orders.find(o=>o.status!=='cancelled'&&((e.orderNo&&o.orderNo===e.orderNo)||(o.billNo&&String(o.billNo).toUpperCase()===String(e.invoiceNo).toUpperCase())));if(o&&ST.sameParty(o.partyName,e.party))ordOf[e.id]=o.orderNo;});
+    const o=orders.find(o=>o.status!=='cancelled'&&((e.orderNo&&o.orderNo===e.orderNo)||(o.billNo&&String(o.billNo).toUpperCase()===String(e.invoiceNo).toUpperCase())));if(o&&ST.orderIs(o,e.party))ordOf[e.id]=o.orderNo;});
   const line=(e,c,exact)=>room[e.id].find(l=>{if(l.n<=0||l.f!==ST.lcFam(c.type))return false;const w=ST.wireStd(c.cable);if(!l.w||!w)return !exact;return w===l.w||(!/\d/.test(l.w)&&w.indexOf(l.w)===0);});
   const put=(e,c,l)=>{if(l)l.n--;used[c.sn]=1;out[e.id].cells.push(c);};
   cells.forEach(c=>{const a=al[c.sn];if(!a||!a.manualInv)return;const e=bills.find(x=>String(x.invoiceNo).toUpperCase()===String(a.invoiceNo||'').toUpperCase());if(e)put(e,c,line(e,c,true)||line(e,c,false));});
@@ -483,6 +483,8 @@ ST.billMap=function(alloc){const al=alloc||ST.allocate(),out={},by=(a,b)=>String
     for(const x of [true,false]){const e=bills.find(e=>e.date>=day(c)&&ST.daysBetween(day(c),e.date)<=45&&ST.sameParty(e.party,p)&&line(e,c,x));if(e){put(e,c,line(e,c,x));break;}}});
   bills.forEach(e=>{const ono=ordOf[e.id];cells.forEach(c=>{const a=al[c.sn];if(!used[c.sn]&&a&&((ono&&a.orderNo===ono)||(!a.orderNo&&a.byInvoice&&String(a.invoiceNo).toUpperCase()===String(e.invoiceNo).toUpperCase()))){out[e.id].extra.push(c);used[c.sn]=1;}});});
   Object.values(out).forEach(b=>b.cells.sort((a,b)=>String(a.sn).localeCompare(String(b.sn))));return out;};
+/* 1.41.0: the client of an order: the name on the order sheet, or the name its factory job was changed to */
+ST.orderIs=(o,p)=>ST.sameParty(o.partyName,p)||ST.jobs().some(j=>j.orderRef===o.orderNo&&ST.sameParty(j.party,p));
 ST.sameParty=(a,b)=>{const x=pk(a),y=pk(b);if(!x||!y)return false;return x===y||x.startsWith(y)||y.startsWith(x)||(x.length>=8&&y.length>=8&&x.slice(0,8)===y.slice(0,8));};
 // Everything known about one serial number
 ST.cellInfo=function(sn,alloc){sn=String(sn||'').trim();if(!sn)return null;const c=ST.cells().find(x=>String(x.sn).toUpperCase()===sn.toUpperCase());

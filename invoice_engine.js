@@ -39,10 +39,15 @@
     });
     return _ocr;
   };
+  // 1.41.0: photos are often taken sideways, then nothing can be read. The photo is made bigger and read upright, then turned to each side, until it gives real words.
+  function turned(bmp, deg) { var k = Math.min(3, Math.max(1, 2400 / Math.max(bmp.width, bmp.height))), w = Math.round(bmp.width * k), h = Math.round(bmp.height * k), s = deg % 180 !== 0, c = document.createElement('canvas'); c.width = s ? h : w; c.height = s ? w : h; var g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.translate(c.width / 2, c.height / 2); g.rotate(deg * Math.PI / 180); g.drawImage(bmp, -w / 2, -h / 2, w, h); return c; }
+  function goodWords(d) { return (d.words || []).filter(function (w) { return w.confidence >= 70 && /[A-Za-z0-9]{4}/.test(w.text); }).length; }
   E.imageText = async function (file) {
     await E.loadOcr();
-    var r = await window.Tesseract.recognize(file, 'eng');
-    var t = (r && r.data && r.data.text) || '';
+    var t = '', best = -1, bmp = null; try { bmp = await createImageBitmap(file); } catch (e) {}
+    if (!bmp) { var r0 = await window.Tesseract.recognize(file, 'eng'); t = (r0 && r0.data && r0.data.text) || ''; }
+    else { var wk = await window.Tesseract.createWorker('eng');
+      try { for (var i = 0, D = [0, 90, 270, 180]; i < 4; i++) { var r = await wk.recognize(turned(bmp, D[i])), n = goodWords(r.data); if (n > best) { best = n; t = r.data.text || ''; } if (n >= 25) break; } } finally { wk.terminate(); } }
     if (t.replace(/\s/g, '').length < 30) throw new Error('The photo could not be read — take a sharper, straight photo of the bill');
     return t.split('\n').map(function (l) { return l.replace(/\s+/g, ' ').trim(); }).filter(Boolean).join('\n') + '\n';
   };
@@ -209,11 +214,13 @@
   };
   // 1.37.0: a sales bill clears its own job in Factory Production, whatever stage the job is in.
   // It must be sure: same party, bill date on/after the order date (60 days at most), and the SAME items and pieces (wire too, when the bill tells it).
-  function fam(s) { s = String(s || '').toUpperCase(); if (/DOUBLE\s*ENDED|DESB/.test(s)) return 'DESB'; if (/SESB|SHEAR\s*BEAM/.test(s)) return 'SESB'; if (/JUMBO/.test(s)) return 'JUMBO'; var m = s.match(/^(ALC|DLC|AS|DS)(?![A-Z])/); return m ? m[1] : s.replace(/[^A-Z0-9]/g, ''); }
+  function fam(s) { s = String(s || '').toUpperCase(); if (/BLOCK/.test(s)) return s.replace(/[^A-Z0-9]/g, ''); if (/^REG(ULAR)?(?![A-Z])/.test(s)) return 'REG'; if (/DOUBLE\s*ENDED|DESB/.test(s)) return 'DESB'; if (/SESB|SHEAR\s*BEAM/.test(s)) return 'SESB'; if (/JUMBO/.test(s)) return 'JUMBO'; var m = s.match(/^(ALC|DLC|AS|DS)(?![A-Z])/); return m ? m[1] : s.replace(/[^A-Z0-9]/g, ''); }
   function wireOf(s) { var m = String(s || '').toUpperCase().match(/^(?:ALC|DLC|AS|DS)-([AO])(\d*)(?![A-Z0-9])/); return m ? (m[1] === 'A' ? 'ARMOURED' : 'ORANGE') + (m[2] ? ' ' + (+m[2]) + 'M' : '') : ''; }
+  // 1.41.0: bills posted before on the same open order (part bills) count too: 380 + 220 = the 600 of the order
+  E.partBills = function (o, not) { return ST.isPart(o) || o.billNo ? [] : fin().filter(function (e) { return e.kind === 'sale' && e.orderNo === o.orderNo && String(e.invoiceNo).toUpperCase() !== String(not || '').toUpperCase(); }); };
   E.billFits = function (o, p) {
     var L = (ST.isPart(o) ? ST.balanceItems(o) : ST.items(o)).map(function (i) { return { f: fam(i.type), q: parseFloat(i.qty) || 0, w: ST.wireStd(i.wire) }; }).filter(function (i) { return i.q > 0; });
-    var B = (p.items || []).map(function (i) { return { f: fam(i.product), q: +i.qty || 0, w: wireOf(i.product) }; }).filter(function (i) { return i.q > 0; });
+    var B = E.partBills(o, p.invoiceNo).reduce(function (a, e) { return a.concat(e.items || []); }, []).concat(p.items || []).map(function (i) { return { f: fam(i.product), q: +i.qty || 0, w: wireOf(i.product) }; }).filter(function (i) { return i.q > 0; });
     if (!L.length || !B.length) return false;
     var sum = function (l) { var r = {}; l.forEach(function (i) { r[i.f] = (r[i.f] || 0) + i.q; }); return JSON.stringify(Object.keys(r).sort().map(function (k) { return [k, r[k]]; })); };
     if (sum(L) !== sum(B)) return false;
@@ -222,10 +229,22 @@
   E.billOrder = function (p) {
     if (!p || !p.date) return null; var jobs = ST.get('prod_jobs', []);
     return orders().filter(function (o) {
-      if (o.status === 'cancelled' || o.status === 'completed' || o.status === 'awaiting' || o.billNo || !sameP(o.partyName, p.party)) return false;
+      if (o.status === 'cancelled' || o.status === 'completed' || o.status === 'awaiting' || o.billNo || !ST.orderIs(o, p.party)) return false;
       var j = jobs.filter(function (x) { return x.orderRef === o.orderNo; })[0]; if (!j || j.stage === 'Dispatched') return false;
       var d = String(o.date || '').slice(0, 10), n = (new Date(p.date) - new Date(d)) / 864e5; return d && n >= 0 && n <= 60 && E.billFits(o, p);
     }).sort(function (a, b) { return String(a.date).localeCompare(String(b.date)) || String(a.orderNo).localeCompare(String(b.orderNo)); })[0] || null;
+  };
+  // 1.41.0: a bill with fewer pieces than the order (380 of 600) gets the order number too; the order and its job stay open for the balance.
+  // Only when it is sure: one open order of this client fits, the bill has only items of that order and at least half of what is left.
+  E.partOrder = function (p) {
+    if (!p || !p.date || !(p.items || []).length) return null; var sum = function (l) { var r = {}; l.forEach(function (i) { r[i[0]] = (r[i[0]] || 0) + (parseFloat(i[1]) || 0); }); return r; }, bi = function (l) { return l.map(function (i) { return [fam(i.product), i.qty]; }); };
+    var B = sum(bi(p.items)), l = orders().filter(function (o) {
+      if (o.status !== 'pending' || o.billNo || ST.lotsOf(o).length || !ST.orderIs(o, p.party)) return false; var n = (new Date(p.date) - new Date(String(o.date || '').slice(0, 10))) / 864e5; if (!(n >= 0 && n <= 60)) return false;
+      var L = sum(ST.items(o).map(function (i) { return [fam(i.type), i.qty]; })), P = sum(bi(E.partBills(o, p.invoiceNo).reduce(function (a, e) { return a.concat(e.items || []); }, []))), left = 0, now = 0;
+      Object.keys(L).forEach(function (k) { left += L[k] - (P[k] || 0); }); if (!Object.keys(B).every(function (k) { now += B[k]; return L[k] && B[k] <= L[k] - (P[k] || 0); })) return false;
+      return now < left && now >= left / 2 && p.items.every(function (i) { var w = wireOf(i.product); return !w || ST.items(o).some(function (x) { return fam(x.type) === fam(i.product) && (!x.wire || ST.wireStd(x.wire).indexOf(w) === 0); }); });
+    });
+    return l.length === 1 ? l[0] : null;
   };
   // Look again at every posted GST bill that has no order yet. A bill that is already linked is never touched (MANUAL beats AUTO).
   E.clearSold = function () {
@@ -234,7 +253,8 @@
     fin().filter(function (e) { return e.kind === 'sale' && /^GST/i.test(e.invoiceNo || '') && !e.orderNo && !used[String(e.invoiceNo).toUpperCase()]; })
       .sort(function (a, b) { return String(a.date).localeCompare(String(b.date)) || String(a.invoiceNo).localeCompare(String(b.invoiceNo)); })
       .forEach(function (e) {
-        var o = E.billOrder(e); if (!o) return;
+        var o = E.billOrder(e);
+        if (!o) { var h = E.partOrder(e); if (!h) return; var a0 = fin(); a0.forEach(function (x) { if (x.id === e.id) x.orderNo = h.orderNo; }); ST.set(FK, a0); done.push({ orderNo: h.orderNo, party: h.partyName, invoiceNo: e.invoiceNo, part: true }); return; }
         var p = Object.assign({}, e, { eway: e.ewayBill });
         if (!E.despatchFromBill(o.orderNo, p, true)) return;
         var all = fin(); all.forEach(function (x) { if (x.id === e.id) x.orderNo = o.orderNo; }); ST.set(FK, all);

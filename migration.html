@@ -10,7 +10,7 @@
 <script src="auth.js"></script>
 <script src="sync.js"></script>
 <script src="sentire_common.js"></script><script src="wa_logo.js"></script>
-<script src="invoice_engine.js"></script>
+<script src="invoice_engine.js"></script><script src="folder_agent.js"></script>
 <style>
 :root{--bg:#0c0f14;--surface:#141820;--surface-2:#1a1f2b;--border:#262d3a;--text:#e8ecf4;--text-dim:#7a8599;--accent:#3b82f6;--green:#22c55e;--red:#ef4444;--orange:#f59e0b;}
 *{box-sizing:border-box;margin:0;padding:0;}
@@ -59,6 +59,7 @@ var FOLDERS = [
   { k: 'sales', ic: '🧾', name: 'Sales', hint: 'Sales bills — PDF or JPEG photo', accept: '.pdf,.jpg,.jpeg,.png,image/*', to: 'accounts' },
   { k: 'purchases', ic: '📥', name: 'Purchases', hint: 'Supplier / purchase bills — PDF or JPEG photo', accept: '.pdf,.jpg,.jpeg,.png,image/*', to: 'accounts' },
   { k: 'lr', ic: '🚚', name: 'L.R. copy', hint: 'Transporter L.R. copies — JPEG photo or PDF', accept: '.pdf,.jpg,.jpeg,.png,image/*', to: 'lr' },
+  { k: 'jw', ic: '🔧', name: 'JW bills', hint: 'Bills of job workers — his process is finished, the goods go to the next one', accept: '.pdf,.jpg,.jpeg,.png,image/*', to: 'jw' },
   { k: 'banking', ic: '🏦', name: 'Banking', hint: 'Bank statements (PDF, Excel, CSV)', accept: '.pdf,.xls,.xlsx,.csv,.txt,.jpg,.jpeg,.png,image/*', to: 'bank', admin: true },
   { k: 'other', ic: '📁', name: 'Other documents', hint: 'Anything else — filed under its party', accept: '', to: 'other' }
 ];
@@ -97,10 +98,10 @@ function renderPanel() {
   var f = fold(cur), l = list().filter(function (x) { return x.folder === cur; }).sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); });
   var pend = l.filter(function (x) { return !x.sentAt && x.state !== 'check'; }).length;
   var canDel = !A || !A.enabled || (A.user && (A.user.role === 'Admin' || A.canDelete()));
-  var target = { accounts: 'Accounts (Sales / Purchase)', bank: 'Smart Finance (bank entries)', lr: 'the despatched job (L.R. no. and date)', other: 'the party it belongs to' }[f.to];
+  var target = { accounts: 'Accounts (Sales / Purchase)', bank: 'Smart Finance (bank entries)', lr: 'the despatched order of the bill (L.R. no. and date)', jw: 'Job Work (goods go to the next process)', other: 'the party it belongs to' }[f.to];
   $('panel').innerHTML =
     '<div class="bar"><h2>' + f.ic + ' ' + esc(f.name) + '</h2><span class="sp"></span><button class="btn ok" id="migBtn" onclick="migrate()" ' + (pend ? '' : 'disabled') + '>🔄 Migrate' + (pend ? ' ' + pend + ' new file' + (pend > 1 ? 's' : '') : '') + '</button></div>' +
-    '<div class="dim">Migrate reads the new files and posts them to ' + target + '. A file is never posted twice.</div>' +
+    '<div class="dim">Migrate reads the new files and posts them to ' + target + '. A file is never posted twice.' + (f.k === 'lr' || f.k === 'jw' ? ' <b>Files of the ' + (f.k === 'lr' ? 'LR' : 'JW') + ' folder on the accounts PC come here and are posted by themselves.</b>' : '') + '</div>' +
     (f.k === 'sales' ? '<label style="display:flex;gap:8px;align-items:center;margin:10px 0;padding:10px 12px;border:1px solid var(--border,#333);border-radius:8px;cursor:pointer;"><input type="checkbox" style="width:auto" ' + (localStorage.getItem('mig_sales_old') === '1' ? 'checked' : '') + ' onchange="localStorage.setItem(\'mig_sales_old\', this.checked ? \'1\' : \'0\'); renderPanel()"><span><b>📜 Old Tally bills</b> — post to Sales invoices only, don\'t look for order sheets or production jobs. Bills of AKRITI SALES CORPORATION, PUNAM SALES and AMBER INDUSTRIES are always left out.</span></label>' : '') +
     '<div class="drop" id="drop"><div style="font-size:26px">' + f.ic + '</div><b>Click or drop files here</b><div class="dim" style="margin-top:4px">' + esc(f.hint) + '</div></div>' +
     '<input type="file" id="file" multiple accept="' + esc(f.accept) + '" style="display:none">' +
@@ -108,7 +109,7 @@ function renderPanel() {
     (l.length ? '<table><tr><th>File</th><th>Size</th><th>Saved</th><th>Status</th><th></th></tr>' + l.map(function (x) {
       return '<tr><td>📄 ' + esc(x.name) + (x.party ? '<div class="dim">' + esc(x.party) + (x.docType ? ' · ' + esc(x.docType) : '') + '</div>' : '') + '</td><td>' + esc(size(x.size || 0)) + '</td><td>' + esc(when(x.at)) + (x.by ? '<div class="dim">' + esc(x.by) + '</div>' : '') + '</td><td>' + status(f, x) + '</td><td style="white-space:nowrap">' +
         '<button class="btn sm" onclick="viewFile(\'' + x.id + '\')">👁 View</button> ' +
-        ((f.to === 'accounts' || f.to === 'lr' || f.to === 'other') ? '<button class="btn sm teach" onclick="teach(\'' + x.id + '\')">🎓 ' + (x.sentAt ? 'Change' : 'Teach') + '</button> ' : '') +
+        ((f.to === 'accounts' || f.to === 'lr' || f.to === 'other' || (f.to === 'jw' && !x.sentAt)) ? '<button class="btn sm teach" onclick="teach(\'' + x.id + '\')">🎓 ' + (f.to === 'jw' ? 'Fill' : x.sentAt ? 'Change' : 'Teach') + '</button> ' : '') +
         
         ((f.to === 'accounts' || f.to === 'bank') && x.sentAt ? '<button class="btn sm" title="Send this file to migration again" onclick="migrate(\'' + x.id + '\')">🔄 Again</button> ' : '') +
         (canDel ? '<button class="btn sm red" onclick="delFile(\'' + x.id + '\')">🗑</button>' : '') + '</td></tr>';
@@ -166,7 +167,7 @@ async function migrate(oneId) {
   var f = fold(cur), c = client(); if (!c) { say('Log in first.', 'bad'); return; }
   var todo = list().filter(function (x) { return x.folder === f.k && (oneId ? x.id === oneId : (!x.sentAt && x.state !== 'check')); }); if (!todo.length) return;
   var b = $('migBtn'); if (b) b.disabled = true;
-  if (f.to === 'lr' || f.to === 'other') { await migrateHere(f, todo); if (b) b.disabled = false; return; }
+  if (f.to === 'lr' || f.to === 'jw' || f.to === 'other') { await migrateHere(f, todo); if (b) b.disabled = false; return; }
   var recs = [], failed = [];
   for (var i = 0; i < todo.length; i++) {
     var x = todo[i]; say('Getting ' + x.name + '… (' + (i + 1) + ' of ' + todo.length + ')');
@@ -184,46 +185,8 @@ async function migrate(oneId) {
   }, 600);
 }
 
-/* ───── reading + learnt formats ───── */
-function lines(t) { return String(t || '').split('\n').map(function (l) { return l.replace(/\s+/g, ' ').trim(); }).filter(Boolean); }
-function norm(s) { return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
-var COMMON = /^(THE|AND|FOR|FROM|WITH|DATE|TOTAL|NAME|ADDRESS|PHONE|MOBILE|GSTIN|STATE|CODE|INVOICE|COPY|PAGE|ORIGINAL|DUPLICATE|NUMBER|CONSIGNOR|CONSIGNEE|WEIGHT|PACKAGES|AMOUNT|FREIGHT|INDIA|GUJARAT|LIMITED|PRIVATE|LTD|PVT)$/;
-function keysOf(t) { var out = []; lines(t).slice(0, 8).join(' ').toUpperCase().split(/[^A-Z]+/).forEach(function (w) { if (w.length >= 4 && !COMMON.test(w) && out.indexOf(w) < 0) out.push(w); }); return out.slice(0, 4); }
-function fmtFor(folder, t) { var U = ' ' + String(t || '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ') + ' '; return get(FMT, []).filter(function (m) { return m.folder === folder && m.keys.length && m.keys.every(function (k) { return U.indexOf(' ' + k + ' ') >= 0; }); })[0] || null; }
-function escRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
-// learn: the words just before the typed value (same line), or the line above when the value starts its own line
-function learn(t, val) {
-  if (!val) return null; var L = lines(t), nv = norm(val);
-  for (var i = 0; i < L.length; i++) {
-    var ln = L[i], idx = ln.toUpperCase().indexOf(String(val).toUpperCase());
-    if (idx < 0 && norm(ln).indexOf(nv) >= 0) { var m = ln.match(new RegExp(String(val).split('').filter(function (ch) { return /[A-Za-z0-9]/.test(ch); }).map(escRe).join('[^A-Za-z0-9]*'), 'i')); if (m) idx = m.index; }
-    if (idx < 0) continue;
-    var bw = ln.slice(0, idx).replace(/[:\-#.\s]+$/, '').trim().split(' '), bk = []; for (var q = bw.length - 1; q >= 0 && bk.length < 3; q--) { if (/\d/.test(bw[q])) { if (bk.length) break; else continue; } bk.unshift(bw[q]); } var before = bk.join(' ');
-    if (before.replace(/[^A-Za-z]/g, '').length >= 2) return { anchor: before, next: false };
-    if (i > 0) return { anchor: L[i - 1].split(' ').slice(-3).join(' '), next: true };
-  }
-  return null;
-}
-function pick(t, rule, kind) {
-  if (!rule) return ''; var L = lines(t), a = rule.anchor.toUpperCase();
-  var pat = kind === 'date' ? '(\\d{1,2}[\\/\\-.][\\d A-Za-z]{1,9}[\\/\\-.]\\d{2,4})' : '([A-Za-z0-9][A-Za-z0-9\\-\\/]{1,24})';
-  for (var i = 0; i < L.length; i++) {
-    var U = L[i].toUpperCase(), p = U.indexOf(a); if (p < 0) continue;
-    if (rule.next) { var nx = L[i + 1] || '', m1 = nx.match(new RegExp(pat)); if (m1) return m1[1]; continue; }
-    var m = L[i].slice(p + a.length).match(new RegExp('^[\\s:\\-#.]*' + pat)); if (m) return m[1];
-  }
-  return '';
-}
-function guessLR(t) { var re = /(?:\bL\.?\s?R\.?|\bG\.?\s?R\.?|\bG\.?\s?C\.?\s?(?:NOTE|N\.?)?|\bC\.?\s?N\.?|DOCKET|CONSIGNMENT|BILTY|BUILTY|AWB|WAYBILL)\s*(?:NO\.?|NUMBER|#)?\s*[:\-.#]?\s*([A-Z0-9][A-Z0-9\-\/]{2,20})/gi, m; while ((m = re.exec(String(t)))) { if (/\d/.test(m[1])) return m[1]; } return ''; }
-function guessDate(t) { var m = String(t).match(/\b(\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{2,4})\b/); return m ? m[1] : ''; }
-function toISO(d) { var m = String(d || '').match(/(\d{1,2})[\/\-. ]+(\d{1,2}|[A-Za-z]{3})[A-Za-z]*[\/\-. ]+(\d{2,4})/); if (!m) return ''; var M = { JAN: 1, FEB: 2, MAR: 3, APR: 4, MAY: 5, JUN: 6, JUL: 7, AUG: 8, SEP: 9, OCT: 10, NOV: 11, DEC: 12 }; var mo = /\d/.test(m[2]) ? +m[2] : M[m[2].toUpperCase()]; var y = m[3].length === 2 ? '20' + m[3] : m[3]; if (!mo || mo > 12) return ''; return y + '-' + String(mo).padStart(2, '0') + '-' + String(+m[1]).padStart(2, '0'); }
-function parties() { var s = {}; Object.keys(ST.clients() || {}).forEach(function (n) { s[n] = 1; }); (ST.orders() || []).forEach(function (o) { if (o.partyName) s[o.partyName] = 1; }); Object.keys(get('ordersheet_vendors', {}) || {}).forEach(function (n) { s[n] = 1; }); return Object.keys(s).filter(Boolean).sort(); }
-var GST_RE = /\d{2}[A-Z]{5}\d{4}[A-Z][A-Z0-9]Z[A-Z0-9]/g;
-function gstParty(t) { var our = (InvoiceEngine.ourGstin && InvoiceEngine.ourGstin()) || '', found = (String(t || '').toUpperCase().replace(/\s+/g, '').match(GST_RE) || []).filter(function (g) { return g !== our; }); if (!found.length) return ''; var cl = ST.clients() || {}, vd = get('ordersheet_vendors', {}) || {}, hit = ''; [cl, vd].forEach(function (m) { Object.keys(m).forEach(function (n) { var g = String((m[n] || {}).gstin || '').toUpperCase(); if (g && found.indexOf(g) >= 0 && !hit) hit = n; }); }); return hit; }
-function partyIn(t) { var g = gstParty(t); if (g) return g; var U = norm(t), best = ''; parties().forEach(function (p) { var n = norm(p).replace(/(PVTLTD|PRIVATELIMITED|LIMITED|LTD|LLP)$/, ''); if (n.length >= 5 && U.indexOf(n) >= 0 && n.length > norm(best).length) best = p; }); return best; }
-function trOf(j) { var o = j.orderRef && ST.findOrder(j.orderRef); return (o && o.transporterName) || j.transporter || ''; }
-function waitingLR() { return ST.jobs().filter(function (j) { return j.stage === 'Dispatched' && !j.lrNumber && !ST.isSelf(trOf(j)); }); }
-async function textOf(x) { if (x.text) return x.text; var bl = await blobOf(x); var t = await InvoiceEngine.pdfText(new File([bl], x.name, { type: x.type || bl.type || '' })); t = String(t || '').slice(0, 20000); upd(x.id, function (y) { y.text = t; }); return t; }
+/* ───── reading + learnt formats: folder_agent.js (1.41.0) ───── */
+var FA = window.FolderAgent, lines = FA.lines, norm = FA.norm, keysOf = FA.keysOf, fmtFor = FA.fmtFor, learn = FA.learn, pick = FA.pick, guessLR = FA.guessLR, guessDate = FA.guessDate, toISO = FA.toISO, parties = FA.parties, partyIn = FA.partyIn, trOf = FA.trOf, waitingLR = FA.waitingLR, textOf = FA.textOf;
 
 function postLR(job, lr, date, x) {
   var dod = toISO(date) || job.dod || ST.today();
@@ -233,16 +196,12 @@ function postLR(job, lr, date, x) {
 }
 async function migrateHere(f, todo) {
   var done = 0, check = 0;
+  if (f.to === 'lr' || f.to === 'jw') { var R = await FA.run(todo.map(function (x) { return x.id; }), say); renderFolders(); renderPanel(); say((R.posted ? '✓ ' + R.posted + ' posted. ' : '') + (R.check ? R.check + ' need you — press 🎓 ' + (f.to === 'jw' ? 'Fill' : 'Teach') + ' once.' : ''), R.check ? 'bad' : 'good'); return; }
   for (var i = 0; i < todo.length; i++) {
     var x = todo[i]; say('Reading ' + x.name + '… (' + (i + 1) + ' of ' + todo.length + ') — photos take a few seconds');
     var t = ''; try { t = await textOf(x); } catch (e) { upd(x.id, function (y) { y.state = 'check'; y.note = 'Could not read: ' + e.message; }); check++; continue; }
     var fm = fmtFor(f.k, t), now = new Date().toISOString();
-    if (f.to === 'lr') {
-      var lr = (fm && pick(t, fm.lr, 'code')) || guessLR(t), dt = (fm && pick(t, fm.date, 'date')) || guessDate(t);
-      var w = waitingLR(), p = partyIn(t), cand = p ? w.filter(function (j) { return norm(j.party) === norm(p); }) : [];
-      if (lr && cand.length === 1) { postLR(cand[0], lr, dt, x); upd(x.id, function (y) { y.state = 'posted'; y.sentAt = now; y.sentBy = me(); y.party = cand[0].party; y.lr = lr; y.job = cand[0].jobNo; y.note = 'L.R. ' + lr + ' → ' + cand[0].jobNo; }); done++; }
-      else { upd(x.id, function (y) { y.state = 'check'; y.lrGuess = lr; y.dateGuess = dt; y.party = p || y.party; y.note = !lr ? 'L.R. number not found — teach once' : !w.length ? 'No despatched job is waiting for an L.R.' : !p ? 'Client / consignee not found on the L.R. — teach once' : cand.length ? 'More than one job of ' + p + ' — teach: pick the job' : 'No despatched job of ' + p + ' is waiting for an L.R.'; }); check++; }
-    } else {
+    {
       var party = partyIn(t) || (fm && fm.party) || '', type = (fm && fm.docType) || '';
       if (party) { upd(x.id, function (y) { y.state = 'posted'; y.sentAt = now; y.sentBy = me(); y.party = party; y.docType = type; y.note = 'Filed under ' + party + (type ? ' · ' + type : ''); }); done++; }
       else { upd(x.id, function (y) { y.state = 'check'; y.note = 'Party not found — teach once'; }); check++; }
@@ -315,6 +274,7 @@ async function teachBill(x, f, t, txt) {
 
 async function teach(id) {
   var x = list().find(function (y) { return y.id === id; }); if (!x) return; var f = fold(x.folder);
+  if (f.to === 'jw') { if (await FA.askJW(id)) { renderFolders(); renderPanel(); say('✓ Saved.', 'good'); } return; }
   var t = ''; try { say('Reading ' + x.name + '…'); t = await textOf(x); say(''); } catch (e) { say('Could not read: ' + e.message, 'bad'); }
   setTimeout(wireJobs, 60);
   var txt = '<div class="dim">What the software read from the document (👁 View shows the file):</div><div class="rtext">' + esc(t || '(nothing could be read — type the values from the document)') + '</div>';
@@ -328,7 +288,7 @@ async function teach(id) {
     var job = r.job ? ST.jobs().find(function (j) { return j.jobNo === r.job; }) : null;
     if (t) { var k = keysOf(t), fl = learn(t, r.lr), fd = learn(t, r.d); if (k.length && (fl || fd)) { var F = get(FMT, []).filter(function (m) { return !(m.folder === 'lr' && m.keys.join() === k.join()); }); F.push({ folder: 'lr', keys: k, lr: fl, date: fd, at: new Date().toISOString(), by: me() }); put(FMT, F); } }
     if (job) postLR(job, r.lr, r.d, x);
-    upd(x.id, function (y) { y.state = 'posted'; y.sentAt = new Date().toISOString(); y.sentBy = me(); y.party = r.c; y.lr = r.lr; y.job = job ? job.jobNo : ''; y.note = 'L.R. ' + r.lr + (job ? ' → ' + job.jobNo : ' — kept under ' + r.c + ' (no despatched job waiting)'); });
+    upd(x.id, function (y) { y.state = 'posted'; y.sentAt = new Date().toISOString(); y.sentBy = me(); y.party = r.c; y.lr = r.lr; y.job = job ? job.jobNo : ''; delete y.open; y.note = 'L.R. ' + r.lr + (job ? ' → ' + job.jobNo : ' — kept under ' + r.c + ' (no despatched job waiting)'); });
     renderFolders(); renderPanel(); say('✓ L.R. ' + r.lr + (job ? ' saved on ' + job.jobNo + ' (' + job.party + ').' : ' kept under ' + r.c + '.') + ' Learnt — the next L.R. like this is read by itself.' + (job ? ' Send the customer WhatsApp from Factory Production → 💬 Customer.' : ''), 'good');
   } else {
     var P = parties();
@@ -355,6 +315,8 @@ else A.ready.then(function (u) {
   if (!(A.isSecurityAdmin(u) || (Array.isArray(u.apps) && u.apps.indexOf('migration.html') >= 0))) { document.querySelector('.wrap').innerHTML = '<div class="top"><h1>📂 Migration</h1></div><p class="sub">Only the Admin, Sub Admin and users ticked for 📂 Migration on the Users page can open this page.</p>'; return; }
   start();
 });
+window.addEventListener('storage', function (e) { if (e.key === KEY && !document.querySelector('.st-ov')) { renderFolders(); renderPanel(); } });
+FA.auto(function () { renderFolders(); renderPanel(); });
 document.addEventListener('st-sync', function (e) { if (!e.detail || !e.detail.keys || e.detail.keys.indexOf(KEY) >= 0) { renderFolders(); renderPanel(); } });
 </script>
 </body>

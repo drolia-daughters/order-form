@@ -7,7 +7,7 @@
 <title>Factory Production — Sentire Technologies</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script src="sentire_common.js"></script><script src="wa_logo.js"></script><script src="invoice_engine.js"></script>
+<script src="sentire_common.js"></script><script src="wa_logo.js"></script><script src="invoice_engine.js"></script><script src="folder_agent.js"></script>
 <style>
 :root{--bg:#0c0f14;--surface:#141820;--surface-2:#1a1f2b;--border:#262d3a;--text:#e8ecf4;--text-dim:#7a8599;--text-muted:#4a5568;--accent:#22c55e;--green:#22c55e;--green-dim:rgba(34,197,94,0.12);--red:#ef4444;--orange:#f59e0b;--purple:#a855f7;--cyan:#06b6d4;--blue:#3b82f6;--pink:#ec4899;--radius:8px;--mono:'JetBrains Mono',monospace;--sans:'DM Sans',sans-serif;}
 *{margin:0;padding:0;box-sizing:border-box;}body{font-family:var(--sans);background:var(--bg);color:var(--text);min-height:100vh;}
@@ -480,6 +480,7 @@ function flags(j){const a=j.approvals||{};const f=[];
   if(j.bonding)f.push('<span class="flag '+(j.bonding.extra>0?'warn':'ok')+'" title="Bonding: '+E(j.bonding.cells)+' load cells, '+E(j.bonding.gauges)+' gauges used, '+E(j.bonding.expected)+' needed'+(j.bonding.by?' · '+E(j.bonding.by):'')+'">🧷 '+E(j.bonding.gauges)+' gauges'+(j.bonding.extra>0?' (+'+E(j.bonding.extra)+' extra)':'')+'</span>');
   {const o=orderOf(j);if(ST.isPart(o))f.push('<span class="flag warn" title="'+E(ST.lotsText(o))+'">📦 Part despatched: '+ST.lotsOf(o).length+' lot(s) sent · balance '+ST.balancePcs(o)+' pcs</span>');}
   if(j.billNo)f.push('<span class="flag ok">🧾 '+E(j.billNo)+'</span>');
+  else if(j.orderRef){const o=orderOf(j),pb=o?InvoiceEngine.partBills(o):[];if(pb.length){const q=pb.reduce((s,e)=>s+(+e.qty||0),0),n=itemsOf(j).reduce((s,i)=>s+(parseFloat(i.qty)||0),0);f.push('<span class="flag wait">🧾 part bill '+E(pb.map(e=>e.invoiceNo).join(', '))+' · '+q+' of '+n+' · '+Math.max(0,n-q)+' pending</span>');}}
   if(j.stage==='Dispatched'&&!j.lrNumber&&!isSelfJ(j))f.push('<span class="flag warn">🚚 L.R. no. not entered</span>');
   if(j.lrNumber)f.push('<span class="flag ok">L.R. '+E(j.lrNumber)+'</span>');
   return f.join('');}
@@ -547,7 +548,8 @@ function renderBanners(){const jobs=VJ(true);const pend=jobs.filter(j=>j.stage==
 setInterval(renderBanners,60000);
 window.addEventListener('storage',()=>refreshAll());
 /* 1.37.0: a job whose sales bill is already posted goes to Despatched by itself */
-InvoiceEngine.autoClear(d=>{refreshAll();toast('✓ '+d.length+' sold job'+(d.length>1?'s':'')+' moved to Despatched from the sales bills');});
+FolderAgent.auto(()=>refreshAll());
+InvoiceEngine.autoClear(d=>{refreshAll();toast('✓ '+d.length+' order'+(d.length>1?'s':'')+' matched with their sales bills');});
 
 /* ═══════════ PRINT & WHATSAPP ═══════════ */
 // Job card = the same half-A4 layout as the Order Sheet print, opened straight in the printer dialog

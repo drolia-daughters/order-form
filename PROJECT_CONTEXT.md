@@ -196,3 +196,6 @@ Owner's rule: in every table the client / party name comes first and Actions las
 
 ## 1.35.0 (30 Dec 2026) — Machine number register
 `machine_register.html`, opened from the 🔒 Admin cards (APPS key `machines`, in ADMIN_KEYS; listed in ADMIN_ONLY in auth.js). Data `sfin_machines` = [{id: 8-digit machine number, customer (empty = in stock), madeOn, soldOn, at}]. The `sfin_` prefix makes the database refuse it to everyone except the Admin and Sub Admin. Numbers are random, never sequential (owner's rule). Replaces the separate Claude page of the same name.
+
+## Folder agent (1.41.0, 31 Dec 2026)
+`folder_agent.js`: reads `fin_migration` records of folder `lr` / `jw` (put there by Sentire Tally Sender 1.5 from the LR / JW folders of the accounts PC, or by hand) and posts them. Runs on the Main Page for Admin / Sub Admin / approvers, one window at a time. Not sure = state `check`, nothing changed. Automatic challans have id `jwb-<file id>` and `auto: true`; they are not used to learn the route.

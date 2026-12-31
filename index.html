@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="sentire-192.png">
 <script>if("serviceWorker"in navigator){addEventListener("load",function(){navigator.serviceWorker.register("sentire_sw.js").catch(function(){});});}</script>
 <title>Sentire Technologies — Main Page</title>
-<script src="sentire_common.js"></script><script src="wa_logo.js"></script>
+<script src="sentire_common.js"></script><script src="invoice_engine.js"></script><script src="folder_agent.js"></script><script src="wa_logo.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{
@@ -398,6 +398,8 @@ function handleVoice(t){
   status('Not recognised: "'+t+'"');
 }
 
+// 1.41.0: L.R. copies, job-work bills and sales bills are matched while the Main Page is open
+InvoiceEngine.autoClear(()=>refreshStats());FolderAgent.auto(()=>refreshStats());
 // Start on the page in the address bar (e.g. index.html#orders), or Home
 show(location.hash.slice(1)||'home');
 </script>
