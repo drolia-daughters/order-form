@@ -30,7 +30,22 @@
   var pending = {}, timer = null, pushing = false, retry = null;
 
   try { var m0 = JSON.parse(nGet.call(localStorage, META) || 'null'); if (m0 && m0.v && m0.h) meta = m0; } catch (e) {}
-  function saveMeta() { try { nSet.call(localStorage, META, JSON.stringify(meta)); } catch (e) {} }
+  var metaRaw = '';
+  function saveMeta() {                           // windows of one browser share these notes: a newer note of another window is kept
+    try { var t = nGet.call(localStorage, META); if (t && t !== metaRaw) { var o = JSON.parse(t); for (var k in o.v) if (o.v[k] > (meta.v[k] || 0) && !pending[k]) { meta.v[k] = o.v[k]; meta.h[k] = o.h[k]; delete base[k]; } } } catch (e) {}
+    try { metaRaw = JSON.stringify(meta); nSet.call(localStorage, META, metaRaw); } catch (e) {}
+  }
+  function readMeta() {                           // another window has downloaded the news already: no second download here
+    try { var t = nGet.call(localStorage, META); if (!t || t === metaRaw) return; var o = JSON.parse(t); metaRaw = t; for (var k in o.v) if (o.v[k] > (meta.v[k] || 0) && !pending[k]) { meta.v[k] = o.v[k]; meta.h[k] = o.h[k]; delete base[k]; } } catch (e) {}
+  }
+
+  // What was on this computer when the page opened. It is the common ground for a change made in the first seconds, before the online data is in.
+  var snap = {}, snapH = {};
+  try { Object.keys(meta.h).forEach(function (k) { if (SHARED.test(k) && meta.h[k]) { snap[k] = nGet.call(localStorage, k); snapH[k] = meta.h[k]; } }); } catch (e) {}
+  function needBase(k) {
+    if (base[k] !== undefined || snap[k] == null) { delete snap[k]; return; }
+    try { var v = JSON.parse(snap[k]); if (snapH[k] === meta.h[k] && fp(v) === snapH[k]) base[k] = v; } catch (e) {} delete snap[k];
+  }
 
   // ── helpers ────────────────────────────────────────────────────
   function canon(x) {                             // JSON text with sorted keys, so the same data always looks the same
@@ -96,12 +111,14 @@
   // ── cover the page until the latest data is in ─────────────────
   var cover = document.createElement('style');
   cover.textContent = 'html::before{content:"Loading the latest data…";position:fixed;inset:0;z-index:2147483646;background:#0c0f14;color:#7a8599;font:14px sans-serif;display:flex;align-items:center;justify-content:center;}';
-  (document.head || document.documentElement).appendChild(cover);
+  // 1.49.0: this computer already holds the data of the last visit: show it AT ONCE and bring the news in silently behind it
+  var INSTANT = !!(A.user && Object.keys(meta.v).length > 5), touched = false;
+  if (!INSTANT) (document.head || document.documentElement).appendChild(cover);
   function uncover() { if (cover.parentNode) cover.parentNode.removeChild(cover); }
   setTimeout(uncover, 9000);
 
   // ── push local changes to the database ─────────────────────────
-  function queue(k) { pending[k] = 1; if (!ready) return; clearTimeout(timer); timer = setTimeout(flush, 300); }
+  function queue(k) { pending[k] = 1; if (!ready) return; clearTimeout(timer); timer = setTimeout(flush, 60); }
   function flush() {
     if (pushing || !ready) return; var keys = Object.keys(pending); if (!keys.length) return;
     pushing = true;
@@ -109,7 +126,7 @@
       .catch(function () {}).then(function () { pushing = false; if (Object.keys(pending).length) timer = setTimeout(flush, 500); });
   }
   function pushKey(k, n) {
-    n = n || 0; var local = readLocal(k); if (local === undefined) return Promise.resolve();
+    n = n || 0; needBase(k); var local = readLocal(k); if (local === undefined) return Promise.resolve();
     if (base[k] !== undefined && canon(local) === canon(base[k]) && meta.v[k]) return Promise.resolve();
     return A.client.rpc('kv_put', { p_key: k, p_value: local, p_base: meta.v[k] || 0 }).then(function (r) {
       if (r.error) {
@@ -136,6 +153,7 @@
 
   // ── bring other people's changes in ────────────────────────────
   function takeRemote(k, remote, ver) {           // returns true when this computer's copy changed
+    needBase(k);
     var local = readLocal(k), cleanLocal = local === undefined || (meta.h[k] && fp(local) === meta.h[k]);
     var result = remote, mustPush = false;
     if (!cleanLocal) { result = merge(base[k], local, remote); mustPush = canon(result) !== canon(remote); }
@@ -148,10 +166,12 @@
   function checkVersions(first) {
     return A.client.from('kv_store').select('key,version').then(function (r) {
       if (r.error) throw r.error;
-      var need = [];
+      readMeta(); var need = [];
       (r.data || []).forEach(function (row) {
         if (!SHARED.test(row.key)) return;
-        var local = readLocal(row.key), same = meta.v[row.key] === row.version && base[row.key] !== undefined;
+        if (meta.v[row.key] === row.version && base[row.key] !== undefined) return;      // nothing new: no work at all
+        needBase(row.key); if (meta.v[row.key] === row.version && base[row.key] !== undefined) return;
+        var local = readLocal(row.key), same = false;
         var knownClean = meta.v[row.key] === row.version && local !== undefined && meta.h[row.key] && fp(local) === meta.h[row.key];
         if (!same && !knownClean) need.push(row.key);
         else if (knownClean && base[row.key] === undefined) base[row.key] = local;
@@ -197,6 +217,13 @@
     if (waiting) return; waiting = true;
     (function tick() { if (busy()) { setTimeout(tick, 2000); return; } waiting = false; redraw(); })();
   }
+  function firstDraw(keys) {                      // right after opening: the news goes on the screen at once if nothing was touched yet
+    try { document.dispatchEvent(new CustomEvent('st-sync', { detail: { keys: keys } })); } catch (e) {}
+    if (typeof window.sentireRefresh === 'function') { try { window.sentireRefresh(keys); } catch (e) {} return; }
+    if (touched || dirty || boxOpen()) { changed(keys); return; }
+    if (!redraw() && !document.querySelector('.view.active')) { var k2 = 'sx_rl_' + page, l2 = +(sessionStorage.getItem(k2) || 0); if (Date.now() - l2 > 15000) { sessionStorage.setItem(k2, String(Date.now())); location.reload(); } }
+  }
+  ['keydown', 'mousedown', 'touchstart'].forEach(function (n) { document.addEventListener(n, function () { touched = true; }, { capture: true, passive: true }); });
   var drawing = false;
   function redraw() {                             // draw the open tab again, same tab, same place, same page of the list
     var v = document.querySelector('.view.active'), fn = window.showV || window.showView; if (!v || !/^v_/.test(v.id) || typeof fn !== 'function') return false;
@@ -244,11 +271,12 @@
     return checkVersions(true).then(function (ch) {
       ready = true; started = true; flush();
       var key = 'sx_rl_' + page, last = +(sessionStorage.getItem(key) || 0);
-      if (ch.length && cover.parentNode && Date.now() - last > 15000) { sessionStorage.setItem(key, String(Date.now())); location.reload(); return; }
-      uncover(); changed(ch);                     // the page was already in use (slow internet): never reload it
+      if (INSTANT && ch.length) firstDraw(ch);
+      else if (ch.length && cover.parentNode && Date.now() - last > 15000) { sessionStorage.setItem(key, String(Date.now())); location.reload(); return; }
+      uncover(); if (!INSTANT) changed(ch);                     // the page was already in use (slow internet): never reload it
       try { document.dispatchEvent(new CustomEvent('st-ready')); } catch (e) {}   // 1.37.0: online data is in
       // live updates: the database tells us at once; we also look every 15 seconds and when the window comes back
-      var go = (function () { var t; return function () { clearTimeout(t); t = setTimeout(function () { checkVersions().then(function (c) { flush(); changed(c); }).catch(function () {}); }, 250); }; })();
+      var go = (function () { var t; return function () { clearTimeout(t); t = setTimeout(function () { checkVersions().then(function (c) { flush(); changed(c); }).catch(function () {}); }, window.top === window ? 150 : 1200); }; })();   // the Main Page window downloads first, the apps inside it then find the news here
       try { A.client.channel('sx-kv').on('postgres_changes', { event: '*', schema: 'public', table: 'kv_store' }, go).subscribe(); } catch (e) {}
       setInterval(go, 15000);
       document.addEventListener('visibilitychange', function () { if (!document.hidden) go(); });

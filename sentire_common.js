@@ -10,7 +10,13 @@ const ST=window.ST={};
 ST.K={orders:'ordersheet_master_db',parties:'ordersheet_parties',partyLocs:'ordersheet_party_locs',clients:'ordersheet_client_contacts',
   transporters:'ordersheet_transporters',trContacts:'ordersheet_transporter_contacts',jobs:'prod_jobs',fin:'fin_entries',
   company:'st_company',approvers:'st_approvers',holidays:'st_holidays',rules:'st_payment_rules',log:'st_approval_log',bills:'st_bills',vendors:'ordersheet_vendors'};
-ST.get=(k,def)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?def:v;}catch(e){return def;}};
+/* 1.49.0 speed: inside ST.fast(...) a stored list is read ONCE and shared, instead of again for every row. Only for work that shows things, never for work that changes them. */
+const _fc={};let _fd=0,_pm=null;
+ST.get=(k,def)=>{try{const t=localStorage.getItem(k);if(_fd){const c=_fc[k];if(c&&c.t===t)return c.v==null?def:c.v;const v=JSON.parse(t);_fc[k]={t,v};return v==null?def:v;}const v=JSON.parse(t);return v==null?def:v;}catch(e){return def;}};
+ST.fast=fn=>{if(!_fd)_pm=new Map();_fd++;try{return fn();}finally{_fd--;if(!_fd)_pm=null;}};
+ST.once=(key,fn)=>{if(!_pm)return fn();if(_pm.has(key))return _pm.get(key);const v=fn();_pm.set(key,v);return v;};      // the same question inside one ST.fast is answered once
+// a whole result is kept until one of the lists it is made from changes
+ST.keep=(keys,fn)=>{let last=null;return ()=>{const now=keys().map(k=>localStorage.getItem(k));if(last&&now.every((t,i)=>t===last.t[i]))return last.v;const v=ST.fast(fn);last={t:now,v};return v;};};
 ST.set=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
 ST.esc=v=>String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 ST.today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
@@ -435,14 +441,15 @@ ST.cellParty=c=>c&&c.clientMoved&&c.client?String(c.client).toUpperCase():ST.par
 ST.STOCK='SENTIRE';ST.isStock=p=>String(p||'').trim().toUpperCase()===ST.STOCK;
 ST.parties=()=>{const s=new Set(ST.get(ST.K.parties,[]));s.add(ST.STOCK);ST.orders().forEach(o=>{if(o.partyName)s.add(o.partyName);});return [...s].filter(Boolean);};
 // Test-report customer name → Command Center party ('' when not sure — the Test Reports page asks once)
-ST.partyFor=function(name){if(!name)return '';const al=ST.get(ST.K.alias,{});const up=String(name).trim().toUpperCase();if(al[up]!==undefined)return al[up];
+ST.partyFor=name=>ST.once('p|'+name,()=>_partyFor(name));
+const _partyFor=function(name){if(!name)return '';const al=ST.get(ST.K.alias,{});const up=String(name).trim().toUpperCase();if(al[up]!==undefined)return al[up];
   const ps=ST.parties(),k=pk(name);let hit=ps.find(p=>pk(p)===k);if(hit)return hit;
   const sb=k&&ST.get(ST.K.fin,[]).find(e=>e.kind==='sale'&&pk(e.party)===k);if(sb)return String(sb.party).toUpperCase();   // 1.47.1: a customer who has a sales bill but no order sheet
   const c=ps.filter(p=>{const q=pk(p);return k.length>=3&&q.length>=3&&(q.startsWith(k)||k.startsWith(q));});return c.length===1?c[0]:'';};
 /* 1.47.1: one customer written in two ways (order sheet JNP TARDERS, sales bill JNP TRADERS). The name table of the test reports (alias) also joins these.
    ST.orderFits = this order belongs to that customer: by its own name, or by the name on its sales bill. */
 ST.mainName=n=>{const a=ST.get(ST.K.alias,{})[String(n||'').trim().toUpperCase()];return a||n;};
-ST.sameCust=(a,b)=>ST.sameParty(ST.mainName(a),ST.mainName(b));
+ST.sameCust=(a,b)=>ST.once('c|'+a+'|'+b,()=>ST.sameParty(ST.mainName(a),ST.mainName(b)));
 ST.orderBills=(o,sales)=>{const nos=String(o.billNo||'').toUpperCase().split(/\s*,\s*/).filter(Boolean);return (sales||ST.get(ST.K.fin,[]).filter(e=>e.kind==='sale')).filter(e=>(e.orderNo&&e.orderNo===o.orderNo)||nos.includes(String(e.invoiceNo||'').toUpperCase()));};
 ST.orderFits=(o,p,sales)=>ST.sameCust(o.partyName,p)||ST.orderBills(o,sales).some(e=>ST.sameCust(e.party,p));
 ST.invoiceFor=function(o){if(!o)return null;const f=ST.get(ST.K.fin,[]).filter(e=>e.kind==='sale');
@@ -450,7 +457,9 @@ ST.invoiceFor=function(o){if(!o)return null;const f=ST.get(ST.K.fin,[]).filter(e
   if(e)return {no:e.invoiceNo,date:e.date,total:e.total,id:e.id};return o.billNo?{no:o.billNo,date:o.dod||'',total:o.billTotal||''}:null;};
 ST.warrYears=(o,it)=>it&&ST.noWarr(it)?0:(parseFloat(o&&o.warrantyYears)||1);
 // sn → {orderNo, idx, capOk} for every cell (worked out fresh each time, so edits to orders show at once)
-ST.allocate=function(){const out={},cells=ST.cells(),orders=ST.orders().filter(o=>o.status!=='cancelled').slice().sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))||String(a.orderNo).localeCompare(String(b.orderNo)));
+ST.allocate=()=>_allocKeep();
+const _allocKeep=ST.keep(()=>_mk(),()=>_allocate());
+const _allocate=function(){const out={},cells=ST.cells(),orders=ST.orders().filter(o=>o.status!=='cancelled').slice().sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))||String(a.orderNo).localeCompare(String(b.orderNo)));
   const left={};orders.forEach(o=>ST.items(o).forEach((it,i)=>{left[o.orderNo+'#'+i]=parseFloat(it.qty)||0;}));
   // 1.11.0: load cells put on a sales bill by hand (Masters → Loadcell S/N → Change client / invoice)
   const salesAll=ST.get(ST.K.fin,[]).filter(e=>e.kind==='sale');
@@ -481,7 +490,10 @@ ST.allocate=function(){const out={},cells=ST.cells(),orders=ST.orders().filter(o
    → {bill id: {cells, extra, need, known}}   need = tested-type pieces on the bill, known = the items of the bill are read, extra = linked to its order but not fitting (e.g. 14 tested for 12) */
 ST.lcFam=s=>{const m=String(s||'').toUpperCase().replace(/^ASSP/,'AS').match(/^(ALC|DLC|AS|DS)(?![A-Z])/);return m?m[1]:'';};
 ST.lcWire=s=>{const m=String(s||'').toUpperCase().match(/^(?:ALC|DLC|AS|DS)-([AO])(\d*)(?![A-Z0-9])/);return m?(m[1]==='A'?'ARMOURED':'ORANGE')+(m[2]?' '+(+m[2])+'M':''):'';};
-ST.billMap=function(alloc){const al=alloc||ST.allocate(),out={},by=(a,b)=>String(a.testDate||'').localeCompare(String(b.testDate||''))||String(a.sn).localeCompare(String(b.sn));
+ST.billMap=alloc=>alloc?ST.fast(()=>_billMap(alloc)):_billKeep();
+const _mk=()=>[ST.K.cells,ST.K.orders,ST.K.fin,ST.K.alias,ST.K.parties,ST.K.jobs,ST.K.clients];
+const _billKeep=ST.keep(_mk,()=>_billMap());
+const _billMap=function(alloc){const al=alloc||ST.allocate(),out={},by=(a,b)=>String(a.testDate||'').localeCompare(String(b.testDate||''))||String(a.sn).localeCompare(String(b.sn));
   const orders=ST.orders(),bills=ST.get(ST.K.fin,[]).filter(e=>e.kind==='sale'&&e.invoiceNo).sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))||String(a.invoiceNo).localeCompare(String(b.invoiceNo)));
   const cells=ST.cells().slice().sort(by),used={},room={},ordOf={};
   bills.forEach(e=>{const it=Array.isArray(e.items)?e.items.filter(i=>+i.qty>0):[];room[e.id]=it.map(i=>({f:ST.lcFam(i.product),w:ST.lcWire(i.product),n:+i.qty})).filter(i=>i.f);
@@ -499,7 +511,8 @@ ST.billMap=function(alloc){const al=alloc||ST.allocate(),out={},by=(a,b)=>String
   bills.forEach(e=>{const ono=ordOf[e.id];cells.forEach(c=>{const a=al[c.sn];if(!used[c.sn]&&a&&((ono&&a.orderNo===ono)||(!a.orderNo&&a.byInvoice&&String(a.invoiceNo).toUpperCase()===String(e.invoiceNo).toUpperCase()))){out[e.id].extra.push(c);used[c.sn]=1;}});});
   Object.values(out).forEach(b=>b.cells.sort((a,b)=>String(a.sn).localeCompare(String(b.sn))));return out;};
 /* 1.41.0: the client of an order: the name on the order sheet, or the name its factory job was changed to */
-ST.orderIs=(o,p)=>ST.sameParty(o.partyName,p)||ST.jobs().some(j=>j.orderRef===o.orderNo&&ST.sameParty(j.party,p));
+ST.orderIs=(o,p)=>ST.once('o|'+o.orderNo+'|'+o.partyName+'|'+p,()=>_orderIs(o,p));
+const _orderIs=(o,p)=>ST.sameParty(o.partyName,p)||ST.jobs().some(j=>j.orderRef===o.orderNo&&ST.sameParty(j.party,p));
 ST.sameParty=(a,b)=>{const x=pk(a),y=pk(b);if(!x||!y)return false;return x===y||x.startsWith(y)||y.startsWith(x)||(x.length>=8&&y.length>=8&&x.slice(0,8)===y.slice(0,8));};
 // Everything known about one serial number
 ST.cellInfo=function(sn,alloc){sn=String(sn||'').trim();if(!sn)return null;const c=ST.cells().find(x=>String(x.sn).toUpperCase()===sn.toUpperCase());

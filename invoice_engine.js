@@ -253,8 +253,8 @@
     fin().filter(function (e) { return e.kind === 'sale' && /^GST/i.test(e.invoiceNo || '') && !e.orderNo && !used[String(e.invoiceNo).toUpperCase()]; })
       .sort(function (a, b) { return String(a.date).localeCompare(String(b.date)) || String(a.invoiceNo).localeCompare(String(b.invoiceNo)); })
       .forEach(function (e) {
-        var o = E.billOrder(e);
-        if (!o) { var h = E.partOrder(e); if (!h) return; var a0 = fin(); a0.forEach(function (x) { if (x.id === e.id) x.orderNo = h.orderNo; }); ST.set(FK, a0); done.push({ orderNo: h.orderNo, party: h.partyName, invoiceNo: e.invoiceNo, part: true }); return; }
+        var o = ST.fast(function () { return E.billOrder(e); });
+        if (!o) { var h = ST.fast(function () { return E.partOrder(e); }); if (!h) return; var a0 = fin(); a0.forEach(function (x) { if (x.id === e.id) x.orderNo = h.orderNo; }); ST.set(FK, a0); done.push({ orderNo: h.orderNo, party: h.partyName, invoiceNo: e.invoiceNo, part: true }); return; }
         var p = Object.assign({}, e, { eway: e.ewayBill });
         if (!E.despatchFromBill(o.orderNo, p, true)) return;
         var all = fin(); all.forEach(function (x) { if (x.id === e.id) x.orderNo = o.orderNo; }); ST.set(FK, all);
@@ -264,7 +264,8 @@
   };
   // Runs by itself after the online data has come in, and again whenever new bills or orders arrive
   E.autoClear = function (after) {
-    var run = function () { var d = []; try { d = E.clearSold(); } catch (x) { console.warn('clearSold', x); } if (d.length && after) after(d); };
+    var seen = null;                              // 1.49.0: nothing new in bills, orders and jobs = nothing to look for
+    var run = function () { var now = [FK, 'ordersheet_master_db', 'prod_jobs'].map(function (k) { return localStorage.getItem(k); }); if (seen && now.every(function (t, i) { return t === seen[i]; })) return; seen = now; var d = []; try { d = E.clearSold(); } catch (x) { console.warn('clearSold', x); } if (d.length && after) after(d); };
     if (window.SentireAuth && SentireAuth.enabled) { if (window.SentireSync && SentireSync.isReady()) run(); document.addEventListener('st-ready', run); document.addEventListener('st-sync', run); } else run();
   };
 
