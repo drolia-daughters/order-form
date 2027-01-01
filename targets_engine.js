@@ -77,5 +77,17 @@
   }
   function setManual(month, id, v) { var D = all(), M = (D.months || {})[month]; if (!M) return; var r = (M.rows || []).find(function (x) { return x.id === id; }); if (!r) return; if (v === '' || v == null) delete r.manual; else r.manual = +v; localStorage.setItem(K, JSON.stringify(D)); }
   function removeMonth(month) { var D = all(); if (D.months) delete D.months[month]; localStorage.setItem(K, JSON.stringify(D)); }
-  window.SentireTargets = { calc: calc, months: months, curMonth: curMonth, parse: parse, apply: apply, setManual: setManual, removeMonth: removeMonth };
+  // 1.46.2: the latest sales bills and purchases, for the admins' Main Page box
+  function recent(n) {
+    n = n || 3; var fin = get('fin_entries', []), amt = function (ls) { return (ls || []).reduce(function (a, l) { return a + (+l.qty || 0) * (+l.rate || 0); }, 0); };
+    var key = function (x) { return String(x.date || '') + '|' + String(x.no || ''); }, by = function (a, b) { return key(b).localeCompare(key(a)); };
+    var sales = fin.filter(function (e) { return e.kind === 'sale' && /^GST/i.test(String(e.invoiceNo || e.ref || '')); })
+      .map(function (e) { return { date: String(e.date || ''), party: e.party || '', no: e.invoiceNo || e.ref || '', total: +(e.total || e.amount) || 0 }; }).sort(by);
+    var pur = fin.filter(function (e) { return e.kind === 'purchase'; }).map(function (e) { return { date: String(e.date || ''), party: e.party || '', no: e.invoiceNo || e.ref || '', total: +(e.total || e.amount) || 0, what: 'Bill' }; })
+      .concat(get('inv_grn', []).map(function (g) { return { date: String(g.date || '').slice(0, 10), party: g.vendor || g.party || '', no: g.grnNo || '', total: amt(g.lines), what: 'Goods in' }; }))
+      .concat(get('inv_po', []).map(function (o) { return { date: String(o.date || '').slice(0, 10), party: o.vendor || o.party || '', no: o.poNo || '', total: amt(o.items), what: 'Order placed' }; })).sort(by);
+    var m = curMonth(), d = new Date(), today = m + '-' + ('0' + d.getDate()).slice(-2), sum = function (a) { return a.reduce(function (x, y) { return x + y.total; }, 0); };
+    return { sales: sales.slice(0, n), purchases: pur.slice(0, n), todaySales: sum(sales.filter(function (x) { return x.date === today; })), monthSales: sum(sales.filter(function (x) { return x.date.slice(0, 7) === m; })), monthBills: sales.filter(function (x) { return x.date.slice(0, 7) === m; }).length };
+  }
+  window.SentireTargets = { recent: recent, calc: calc, months: months, curMonth: curMonth, parse: parse, apply: apply, setManual: setManual, removeMonth: removeMonth };
 })();

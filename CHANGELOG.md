@@ -2,6 +2,7 @@
 
 | Version | Date | What changed |
 |---|---|---|
+| 1.46.2 | 1 Jan 2027 | Main Page TARGET button (Admin and Sub Admin only): also shows the latest 3 sales bills (with today's and this month's sales) and the latest 3 purchases (orders placed, goods in, purchase bills); updates by itself after each new entry |
 | 1.46.1 | 1 Jan 2027 | Main Page: big 🎯 TARGET button at the top for the Admin and Sub Admin, always there (shows this month's figures once targets are saved); opens Smart Finance on the Targets tab. Staff logins don't see it |
 | 1.46.0 | 1 Jan 2027 | Monthly targets (Admin and Sub Admin only): Main Page box with pieces behind, percent behind, earnings behind and loss as of today; Admin → Smart Finance → 🎯 Targets with month buttons and a table per item. Pieces counted from GST sales bills, Repairing from dispatched repair jobs, the rest typed by hand (✏️). Targets are pasted in and kept in a private Admin-only list; no figures are in the code |
 | 1.45.0 | 1 Jan 2027 | Admin → Smart Finance: new 🏦 Loans tab (lender, EMI, debit day, EMIs left, last EMI, outstanding with its date, notes; total EMI each month). Kept in a private Admin-only list: only the Admin and Sub Admin can see or change it |

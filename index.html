@@ -209,7 +209,12 @@ if(IS_ADMIN&&window.SentireTargets){const _T=SentireTargets.calc(SentireTargets.
   if(_T&&_b){const r=v=>'₹'+Math.round(Math.abs(v)).toLocaleString('en-IN'),c=(v,l,bad)=>`<div style="flex:1;min-width:140px"><div style="font-size:11px;opacity:.7">${l}</div><div style="font-size:18px;font-weight:700;color:${bad?'#f87171':'#34d399'}">${v}</div></div>`;
     _b.innerHTML=_head+`<div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:12px">`+
       c(_T.pcsBehind.toLocaleString('en-IN')+' pcs','Pieces behind',_T.pcsBehind>0)+c(_T.pctBehind+'%','Percent behind',_T.pctBehind>0)+c(r(_T.behind),'Earnings behind',_T.behind>0)+c((_T.loss<0?'−':'')+r(_T.loss),_T.loss<0?'Loss as of today':'Profit as of today',_T.loss<0)+'</div>';
-    _b.style.display='block';}}
+    _b.style.display='block';}
+  // 1.46.2: latest sales bills and purchases under the target figures (the page updates by itself after each new entry)
+  if(_b&&SentireTargets.recent){const R=SentireTargets.recent(3),r2=v=>'₹'+Math.round(v||0).toLocaleString('en-IN'),e=x=>String(x==null?'':x).replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch])),dm=d=>d?d.slice(8,10)+'-'+d.slice(5,7):'';
+    const li=(x,extra)=>`<div style="display:flex;gap:8px;font-size:12px;padding:3px 0;border-bottom:1px solid rgba(127,127,127,.2)"><span style="opacity:.6;min-width:40px">${dm(x.date)}</span><span style="flex:1">${e(x.party)||'—'}${extra?' <span style="opacity:.6">· '+e(extra)+'</span>':''}</span><span style="font-weight:600">${x.total?r2(x.total):''}</span></div>`;
+    const col=(t,sub,arr,ex)=>`<div style="flex:1;min-width:240px"><div style="font-size:12px;font-weight:700;margin-bottom:4px">${t} <span style="opacity:.6;font-weight:400">${sub}</span></div>${arr.length?arr.map(x=>li(x,ex(x))).join(''):'<div style="font-size:12px;opacity:.6">None yet</div>'}</div>`;
+    _b.innerHTML+=`<div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:14px">`+col('🟢 Latest sales','· today '+r2(R.todaySales)+' · this month '+r2(R.monthSales)+' ('+R.monthBills+' bills)',R.sales,x=>x.no)+col('🔴 Latest purchases','',R.purchases,x=>x.what+' '+x.no)+'</div>';}}
 if(!IS_ADMIN)document.querySelectorAll('[data-admin]').forEach(b=>b.remove());
 function askCohort(){if(!IS_ADMIN)return;const q=(document.getElementById('askCohortQ').value||'').trim();try{sessionStorage.setItem('cohort_ask',q||' ');}catch(e){}document.getElementById('askCohortQ').value='';go('cohort');setTimeout(()=>{const f=document.querySelector('#v-cohort iframe');try{if(f&&f.contentWindow&&f.contentWindow.pickAsk)f.contentWindow.pickAsk();}catch(e){}},400);}
 if(!IS_ADMIN)ADMIN_KEYS.forEach(k=>{const _i=APPS.findIndex(a=>a.key===k);if(_i>=0)APPS.splice(_i,1);});
