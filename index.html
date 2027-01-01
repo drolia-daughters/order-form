@@ -355,10 +355,20 @@ function refreshStats(){
     const its=Array.isArray(e.items)&&e.items.length?e.items:[];
     its.forEach(it=>{const g=grpOf(it.product);if(!g)return;const q=+it.qty||0;sg[g].pcs+=q;sg[g].bills.add(e.id||e.invoiceNo);
       sg[g].rows.push({d:e.date||'',c:[fd(e.date),e.invoiceNo||e.ref||'—',e.party||'',it.product||'',q]});});});
+  // 1.50.0: this month's repairing value WITHOUT GST, from the same GST bills. Tally sends no rate per line, so a bill that
+  // also has other goods is listed but never guessed into the total (unless the line brings its own amount).
+  const rw={val:0,pcs:0,bills:0,mix:0,rows:[]};
+  load('fin_entries').filter(e=>e.kind==='sale'&&String(e.date||'').startsWith(ymL)&&/^GST/i.test(String(e.invoiceNo||e.ref||'').trim())).forEach(e=>{
+    const its=Array.isArray(e.items)?e.items:[],rl=its.filter(it=>/REPAIR/i.test(it.product||''));if(!rl.length)return;
+    const q=rl.reduce((s,it)=>s+(+it.qty||0),0),v=rl.length===its.length?+e.taxable||0:rl.every(it=>+it.amount>0)?rl.reduce((s,it)=>s+(+it.amount),0):null;
+    rw.pcs+=q;rw.bills++;if(v===null)rw.mix++;else rw.val+=v;
+    rw.rows.push({d:e.date||'',c:[fd(e.date),e.invoiceNo||e.ref||'—',e.party||'',q,v===null?'with other goods — not added':inr(v)]});});
   const monTxt=nowD.toLocaleString('en-IN',{month:'short',year:'numeric'});
   const salesCards=SG.map((g,i)=>({k:'accounts',tab:'sales',label:g+' sales · '+monTxt,val:sg[g].pcs.toLocaleString('en-IN')+' pcs',
     list:()=>sg[g].rows.slice().sort((a,b)=>String(b.d).localeCompare(a.d)).map(r=>({c:r.c})),cols:['Date','Bill','Party','Item','Pcs'],
     sub:sg[g].bills.size+' bill'+(sg[g].bills.size===1?'':'s')+' this month',c:['#3b82f6','#22c55e','#f59e0b','#ec4899'][i]}));
+  salesCards.push({k:'accounts',tab:'sales',label:'Repairing · '+monTxt,val:inr(rw.val),list:()=>rw.rows.slice().sort((a,b)=>String(b.d).localeCompare(a.d)).map(r=>({c:r.c})),cols:['Date','Bill','Party','Pcs','Value without GST'],
+    sub:'without GST · '+rw.bills+' bill'+(rw.bills===1?'':'s')+' · '+rw.pcs.toLocaleString('en-IN')+' pcs'+(rw.mix?' · '+rw.mix+' mixed bill'+(rw.mix===1?'':'s')+' not added':''),c:'#f97316'});
   const rp=TESTER?load('repairs_jobs').filter(r=>r.status!=='Dispatched'&&r.status!=='Scrapped'):[];
   const cards=[
     ...salesCards,

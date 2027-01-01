@@ -6,8 +6,8 @@ window.SENTIRE_SUPABASE_URL = 'https://phuducopbugeyvkzhvki.supabase.co';
 window.SENTIRE_SUPABASE_KEY = 'sb_publishable_oNoK_iC6LC20hATuJ_EspA_2uyPdrJm';
 
 // ---- Version shown on every page (change both lines when a new version goes live) ----
-window.SENTIRE_VERSION = '1.49.0';
-window.SENTIRE_BUILD   = '1 Jan 2027';
+window.SENTIRE_VERSION = '1.50.0';
+window.SENTIRE_BUILD   = '2 Jan 2027';
 (function () {
   function show() {
     if (document.getElementById('stVer')) return;
