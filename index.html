@@ -208,7 +208,7 @@ if(IS_ADMIN&&window.SentireTargets){const _T=SentireTargets.calc(SentireTargets.
   if(_b){_b.innerHTML=_head+(_T?'':'<div style="margin-top:8px;font-size:12px;opacity:.75">No targets saved for this month yet.</div>');_b.style.display='block';}
   if(_T&&_b){const r=v=>'₹'+Math.round(Math.abs(v)).toLocaleString('en-IN'),c=(v,l,bad)=>`<div style="flex:1;min-width:140px"><div style="font-size:11px;opacity:.7">${l}</div><div style="font-size:18px;font-weight:700;color:${bad?'#f87171':'#34d399'}">${v}</div></div>`;
     _b.innerHTML=_head+`<div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:12px">`+
-      c(_T.pcsBehind.toLocaleString('en-IN')+' pcs','Pieces behind',_T.pcsBehind>0)+c(_T.pctBehind+'%','Percent behind',_T.pctBehind>0)+c(r(_T.behind),'Earnings behind',_T.behind>0)+c((_T.loss<0?'−':'')+r(_T.loss),_T.loss<0?'Loss as of today':'Profit as of today',_T.loss<0)+'</div>';
+      c(_T.pcsBehind.toLocaleString('en-IN')+' pcs','Pieces behind',_T.pcsBehind>0)+c(_T.pctBehind+'%','Percent behind',_T.pctBehind>0)+c(r(_T.behind),'Earnings behind',_T.behind>0)+c((_T.loss<0?'−':'')+r(_T.loss),_T.loss<0?'Loss as of today':'Profit as of today',_T.loss<0)+(_T.reward?c(_T.rewardEarned?'🏆 '+r(_T.reward)+' each':r(_T.toReward)+' to go',_T.rewardEarned?'Reward earned':'To the '+r(_T.reward)+' reward (90%)',!_T.rewardEarned):'')+'</div>';
     _b.style.display='block';}
   // 1.46.2: latest sales bills and purchases under the target figures (the page updates by itself after each new entry)
   if(_b&&SentireTargets.recent){const R=SentireTargets.recent(3),r2=v=>'₹'+Math.round(v||0).toLocaleString('en-IN'),e=x=>String(x==null?'':x).replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch])),dm=d=>d?d.slice(8,10)+'-'+d.slice(5,7):'';
