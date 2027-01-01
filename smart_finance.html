@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex,nofollow">
 <title>Smart Finance — Sentire Technologies</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="finance_engine.js"></script>
+<script src="finance_engine.js"></script><script src="targets_engine.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#0c0f14;--surface:#141820;--surface-2:#1a1f2b;--border:#262d3a;--text:#e8ecf4;--text-dim:#8a94a8;--accent:#14b8a6;--green:#22c55e;--red:#ef4444;--orange:#f59e0b;--blue:#3b82f6;--mono:'JetBrains Mono',monospace;}
@@ -97,6 +97,16 @@ td input,td select{padding:4px 6px;font-size:12px;width:100%;min-width:110px;}td
   <div class="tw"><table id="tOpen"></table></div>
 </div>
 
+<div class="view" id="v_tgt">
+  <div class="row" id="tgtMonths"></div>
+  <div class="cards" id="tgtCards"></div>
+  <div class="tw"><table id="tTgt"></table></div>
+  <div class="dim" id="tgtNote" style="margin:6px 0 14px"></div>
+  <div class="box"><h2>Enter or change targets</h2><p class="sub">Paste one line each: <b>month, item, pieces, margin per piece</b> — or <b>month, item, , amount</b> for Repairing and Trading — or <b>month, Expenses, , amount</b>. Month as 2027-01. A line for an item that is already there changes it.</p>
+    <textarea id="tgtPaste" rows="6" style="width:100%;margin:6px 0" placeholder="2027-01, Item name, pieces, margin per piece&#10;2027-01, Repairing, , amount&#10;2027-01, Expenses, , amount"></textarea><button class="btn pri" onclick="pasteTgt()">Save these lines</button> <button class="btn sm red" id="tgtDel" onclick="delTgtMonth()">Remove this month</button>
+  </div>
+</div>
+
 <div class="view" id="v_loans">
   <div class="box"><h2>Loans</h2><p class="sub">Only the Admin and Sub Admin can see this list. Type only the figures from the lender (statement, mail or EMI debit).</p>
     <div class="row"><div><label>Lender</label><input id="lLender" style="width:200px"></div><div><label>EMI (₹)</label><input id="lEmi" type="number" min="0" step="0.01" style="width:120px"></div><div><label>Debit day</label><input id="lDay" type="number" min="1" max="31" style="width:80px"></div><div><label>EMIs left</label><input id="lLeft" type="number" min="0" style="width:90px"></div><div><label>Last EMI date</label><input id="lLast" type="date"></div><div><label>Last EMI amount (₹)</label><input id="lLastAmt" type="number" min="0" step="0.01" style="width:130px"></div></div>
@@ -126,8 +136,8 @@ const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 function toast(t){const e=document.getElementById('toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',3000);}
 const KIND={receipt:'Received from customer',payment:'Paid to supplier',expense:'Expense',income:'Other income',transfer:'Own transfer / cash drawn'};
-const TABS=[['over','Overview'],['recv','To receive'],['pay','To pay'],['bank','Bank & Unposted'],['exp','Expenses'],['open','Opening balances'],['loans','🏦 Loans'],['agent','📒 Tally']];
-let tab='over',P=null;
+const TABS=[['tgt','🎯 Targets'],['over','Overview'],['recv','To receive'],['pay','To pay'],['bank','Bank & Unposted'],['exp','Expenses'],['open','Opening balances'],['loans','🏦 Loans'],['agent','📒 Tally']];
+let tab=(location.hash==='#tgt'?'tgt':'over'),P=null;
 
 function clientNames(){const s=new Set(Object.keys(get('ordersheet_client_contacts',{})));(get('ordersheet_parties',[])||[]).forEach(n=>s.add(n));get(K.fin,[]).forEach(e=>{if(e.kind==='sale'&&e.party)s.add(e.party);});get(K.open,[]).forEach(o=>{if(o.side==='recv'&&!o.off)s.add(o.party);});return [...s].filter(Boolean);}
 function vendorNames(){const s=new Set(Object.keys(get('ordersheet_vendors',{})));get(K.fin,[]).forEach(e=>{if(e.kind==='purchase'&&e.party)s.add(e.party);});get(K.open,[]).forEach(o=>{if(o.side==='pay'&&!o.off)s.add(o.party);});return [...s].filter(Boolean);}
@@ -141,7 +151,7 @@ function render(){
   document.getElementById('tabs').innerHTML=TABS.map(([k,n])=>`<button class="tab ${k===tab?'on':''}" onclick="show('${k}')">${n}${k==='bank'&&P.pending?`<span class="n">${P.pending}</span>`:''}</button>`).join('');
   TABS.forEach(([k])=>document.getElementById('v_'+k).classList.toggle('on',k===tab));
   document.getElementById('dlAll').innerHTML=[...new Set([...clientNames(),...vendorNames()])].sort().map(n=>`<option value="${esc(n)}">`).join('');
-  ({over:renderOver,recv:()=>renderSide('recv'),pay:()=>renderSide('pay'),bank:()=>{renderPending();renderPosted();},exp:renderExp,open:renderOpen,loans:renderLoans,agent:renderAgent})[tab]();
+  ({tgt:renderTgt,over:renderOver,recv:()=>renderSide('recv'),pay:()=>renderSide('pay'),bank:()=>{renderPending();renderPosted();},exp:renderExp,open:renderOpen,loans:renderLoans,agent:renderAgent})[tab]();
 }
 window.sentireRefresh=function(){const a=document.activeElement;if(a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName))return;render();};
 
@@ -320,6 +330,28 @@ function pasteOpening(){const L=get(K.open,[]),side=document.getElementById('oSi
 function offOpening(id){if(!confirm('Remove this opening balance?'))return;const L=get(K.open,[]),o=L.find(x=>x.id===id);if(o){o.off=true;set(K.open,L);P=picture();render();}}
 function renderOpen(){if(!document.getElementById('oDate').value)document.getElementById('oDate').value=today();const L=get(K.open,[]).filter(o=>!o.off);
   document.getElementById('tOpen').innerHTML='<tr><th>Who</th><th>Party</th><th class="n">Amount</th><th>Date</th><th>Bill no.</th><th></th></tr>'+(L.length?L.map(o=>`<tr><td>${o.side==='pay'?'We owe supplier':'Customer owes us'}</td><td>${esc(o.party)}</td><td class="n">${inr(o.amount)}</td><td>${esc(o.date)}</td><td>${esc(o.ref||'—')}</td><td><button class="btn sm red" onclick="offOpening('${o.id}')">Remove</button></td></tr>`).join(''):'<tr><td colspan="6" class="dim" style="padding:18px;text-align:center">No opening balances added.</td></tr>');}
+
+/* ───────── targets (1.46.0) — private Admin list sfin_targets, worked out by targets_engine.js ───────── */
+let tgtMonth=null;const TG=window.SentireTargets;
+const mName=m=>{const [y,mm]=m.split('-');return ['January','February','March','April','May','June','July','August','September','October','November','December'][+mm-1]+' '+y;};
+function renderTgt(){const ms=TG.months();if(!tgtMonth||!ms.includes(tgtMonth))tgtMonth=ms.includes(TG.curMonth())?TG.curMonth():(ms[0]||null);
+  document.getElementById('tgtMonths').innerHTML=ms.map(m=>`<button class="btn ${m===tgtMonth?'pri':''}" onclick="tgtMonth='${m}';renderTgt()">${mName(m)}</button>`).join('')||'<span class="dim">No targets yet. Paste them below.</span>';
+  document.getElementById('tgtDel').style.display=tgtMonth?'':'none';
+  const T=tgtMonth&&TG.calc(tgtMonth),card=(v,l,s,cls)=>`<div class="card"><span>${l}</span><b class="${cls||''}">${v}</b>${s?`<small>${s}</small>`:''}</div>`;
+  if(!T){document.getElementById('tgtCards').innerHTML='';document.getElementById('tTgt').innerHTML='';document.getElementById('tgtNote').textContent='';return;}
+  document.getElementById('tgtCards').innerHTML=card(T.pcsBehind.toLocaleString('en-IN')+' pcs','Pieces behind',T.pcsSold.toLocaleString('en-IN')+' sold of '+T.pcsTarget.toLocaleString('en-IN'),T.pcsBehind?'r':'g')+
+    card(T.pctBehind+'%','Percent behind','of the earnings target',T.pctBehind?'r':'g')+
+    card(inr(T.behind),'Earnings behind',inr(T.earned)+' earned of '+inr(T.target),T.behind?'r':'g')+
+    card(inr(T.loss),T.loss<0?'Loss as of today':'Profit as of today','earned so far less expenses '+inr(T.expenses),T.loss<0?'r':'g');
+  const n=v=>v==null?'<span class="dim">—</span>':Number(v).toLocaleString('en-IN');
+  document.getElementById('tTgt').innerHTML='<tr><th>#</th><th>Item</th><th class="n">Target pcs</th><th class="n">Margin / pc</th><th class="n">Target ₹</th><th class="n">Sold pcs</th><th class="n">Earned ₹</th><th class="n">Behind pcs</th><th class="n">% done</th><th class="n">₹ behind</th><th>Counted from</th><th></th></tr>'+
+    T.rows.map((r,i)=>`<tr><td class="dim">${i+1}</td><td>${esc(r.name)}</td><td class="n">${n(r.pcs)}</td><td class="n">${r.margin==null?'<span class="dim">—</span>':inr(r.margin)}</td><td class="n">${inr(r.target)}</td><td class="n">${n(r.pcs?r.sold:null)}</td><td class="n">${r.earned==null?'<span class="dim">—</span>':inr(r.earned)}</td><td class="n">${n(r.behindPcs)}</td><td class="n">${r.pct==null?'<span class="dim">—</span>':r.pct+'%'}</td><td class="n">${r.behind==null?'<span class="dim">—</span>':inr(r.behind)}</td><td class="dim">${esc(r.from)}</td><td><button class="btn sm" onclick="tgtManual('${r.id}','${esc(r.name)}',${r.pcs?1:0})">✏️</button></td></tr>`).join('')+
+    `<tr class="tot"><td></td><td>Total</td><td class="n">${n(T.pcsTarget)}</td><td></td><td class="n">${inr(T.target)}</td><td class="n">${n(T.pcsSold)}</td><td class="n">${inr(T.earned)}</td><td class="n">${n(T.pcsBehind)}</td><td class="n">${T.target?Math.round(T.earned/T.target*1000)/10+'%':'—'}</td><td class="n">${inr(T.behind)}</td><td></td><td></td></tr>`;
+  document.getElementById('tgtNote').innerHTML=T.bills+' GST sales bills in '+esc(mName(T.month))+'.'+(T.noItems?' '+T.noItems+' of them have no item list, so their pieces are not counted.':'')+(T.uncounted.length?' Not counted yet (press ✏️ to type the figure): '+T.uncounted.map(esc).join(', ')+'.':'');}
+function pasteTgt(){const r=TG.parse(document.getElementById('tgtPaste').value);if(r.bad.length)return alert('These lines could not be read: '+r.bad.join(', ')+'. Use: month, item, pieces, margin — e.g. 2027-01, Item name, pieces, margin');if(!r.lines.length)return alert('Paste the lines first.');
+  TG.apply(r.lines);document.getElementById('tgtPaste').value='';tgtMonth=r.lines[0].month;renderTgt();toast('✓ Saved '+r.lines.length+' lines');}
+function tgtManual(id,name,piece){const v=prompt(name+' — '+(piece?'pieces sold so far':'₹ earned so far')+'. Leave empty to count it from the bills again.','');if(v===null)return;if(v.trim()!==''&&isNaN(+v))return alert('Type a number.');TG.setManual(tgtMonth,id,v.trim());renderTgt();}
+function delTgtMonth(){if(!tgtMonth||!confirm('Remove all targets of '+mName(tgtMonth)+'?'))return;TG.removeMonth(tgtMonth);tgtMonth=null;renderTgt();}
 
 /* ───────── loans (1.45.0) — private Admin list sfin_loans ───────── */
 let loanEdit=null;
