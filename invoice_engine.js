@@ -182,7 +182,7 @@
   E.postSale = function (p, pdfName) {
     if (E.notBill(p.invoiceNo)) return { status: 'skip' };   // 1.37.1: PI / quotation is never a sale
     var all = fin();
-    if (p.invoiceNo && all.some(function (e) { return e.kind === 'sale' && (e.invoiceNo || '') === p.invoiceNo; })) return { status: 'dup' };
+    if (p.invoiceNo && all.some(function (e) { return (e.kind === 'sale' || e.kind === 'cancelled') && (e.invoiceNo || '') === p.invoiceNo; })) return { status: 'dup' };   // 1.47.2: a bill cancelled in Tally never comes back from its PDF
     var os = orders(); var orderNo = '';
     // 1.21.1: OLD Tally bills (switch in Migration → Sales): post to Sales only — never matched to an order / production job
     var old = E.oldBills();
