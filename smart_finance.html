@@ -97,6 +97,14 @@ td input,td select{padding:4px 6px;font-size:12px;width:100%;min-width:110px;}td
   <div class="tw"><table id="tOpen"></table></div>
 </div>
 
+<div class="view" id="v_loans">
+  <div class="box"><h2>Loans</h2><p class="sub">Only the Admin and Sub Admin can see this list. Type only the figures from the lender (statement, mail or EMI debit).</p>
+    <div class="row"><div><label>Lender</label><input id="lLender" style="width:200px"></div><div><label>EMI (₹)</label><input id="lEmi" type="number" min="0" step="0.01" style="width:120px"></div><div><label>Debit day</label><input id="lDay" type="number" min="1" max="31" style="width:80px"></div><div><label>EMIs left</label><input id="lLeft" type="number" min="0" style="width:90px"></div><div><label>Last EMI date</label><input id="lLast" type="date"></div><div><label>Last EMI amount (₹)</label><input id="lLastAmt" type="number" min="0" step="0.01" style="width:130px"></div></div>
+    <div class="row"><div><label>Outstanding (₹)</label><input id="lOut" type="number" min="0" step="0.01" style="width:140px"></div><div><label>Outstanding as of</label><input id="lOutDate" type="date"></div><div style="flex:1;min-width:220px"><label>Notes</label><input id="lNotes" style="width:100%"></div><button class="btn pri" id="lSave" onclick="saveLoan()">+ Add loan</button><button class="btn" onclick="clearLoan()">Clear</button></div>
+  </div>
+  <div class="tw"><table id="tLoans"></table></div>
+</div>
+
 <div class="view" id="v_agent">
   <div class="row"><div><label>Search party</label><input id="qAgent" oninput="renderAgentList()"></div><span class="sp"></span><button class="btn" onclick="renderAgent()">↻ Reload from Tally feed</button></div>
   <div id="agentBody"></div>
@@ -109,7 +117,7 @@ td input,td select{padding:4px 6px;font-size:12px;width:100%;min-width:110px;}td
 
 <script>
 const F=window.SmartFinance,A=window.SentireAuth;
-const K={txns:'sfin_txns',rules:'sfin_rules',accts:'sfin_accounts',open:'sfin_opening',fin:'fin_entries'};
+const K={txns:'sfin_txns',rules:'sfin_rules',accts:'sfin_accounts',open:'sfin_opening',fin:'fin_entries',loans:'sfin_loans'};
 const get=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v;}catch(e){return d;}};
 const set=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -118,7 +126,7 @@ const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 function toast(t){const e=document.getElementById('toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',3000);}
 const KIND={receipt:'Received from customer',payment:'Paid to supplier',expense:'Expense',income:'Other income',transfer:'Own transfer / cash drawn'};
-const TABS=[['over','Overview'],['recv','To receive'],['pay','To pay'],['bank','Bank & Unposted'],['exp','Expenses'],['open','Opening balances'],['agent','📒 Tally']];
+const TABS=[['over','Overview'],['recv','To receive'],['pay','To pay'],['bank','Bank & Unposted'],['exp','Expenses'],['open','Opening balances'],['loans','🏦 Loans'],['agent','📒 Tally']];
 let tab='over',P=null;
 
 function clientNames(){const s=new Set(Object.keys(get('ordersheet_client_contacts',{})));(get('ordersheet_parties',[])||[]).forEach(n=>s.add(n));get(K.fin,[]).forEach(e=>{if(e.kind==='sale'&&e.party)s.add(e.party);});get(K.open,[]).forEach(o=>{if(o.side==='recv'&&!o.off)s.add(o.party);});return [...s].filter(Boolean);}
@@ -133,7 +141,7 @@ function render(){
   document.getElementById('tabs').innerHTML=TABS.map(([k,n])=>`<button class="tab ${k===tab?'on':''}" onclick="show('${k}')">${n}${k==='bank'&&P.pending?`<span class="n">${P.pending}</span>`:''}</button>`).join('');
   TABS.forEach(([k])=>document.getElementById('v_'+k).classList.toggle('on',k===tab));
   document.getElementById('dlAll').innerHTML=[...new Set([...clientNames(),...vendorNames()])].sort().map(n=>`<option value="${esc(n)}">`).join('');
-  ({over:renderOver,recv:()=>renderSide('recv'),pay:()=>renderSide('pay'),bank:()=>{renderPending();renderPosted();},exp:renderExp,open:renderOpen,agent:renderAgent})[tab]();
+  ({over:renderOver,recv:()=>renderSide('recv'),pay:()=>renderSide('pay'),bank:()=>{renderPending();renderPosted();},exp:renderExp,open:renderOpen,loans:renderLoans,agent:renderAgent})[tab]();
 }
 window.sentireRefresh=function(){const a=document.activeElement;if(a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName))return;render();};
 
@@ -312,6 +320,21 @@ function pasteOpening(){const L=get(K.open,[]),side=document.getElementById('oSi
 function offOpening(id){if(!confirm('Remove this opening balance?'))return;const L=get(K.open,[]),o=L.find(x=>x.id===id);if(o){o.off=true;set(K.open,L);P=picture();render();}}
 function renderOpen(){if(!document.getElementById('oDate').value)document.getElementById('oDate').value=today();const L=get(K.open,[]).filter(o=>!o.off);
   document.getElementById('tOpen').innerHTML='<tr><th>Who</th><th>Party</th><th class="n">Amount</th><th>Date</th><th>Bill no.</th><th></th></tr>'+(L.length?L.map(o=>`<tr><td>${o.side==='pay'?'We owe supplier':'Customer owes us'}</td><td>${esc(o.party)}</td><td class="n">${inr(o.amount)}</td><td>${esc(o.date)}</td><td>${esc(o.ref||'—')}</td><td><button class="btn sm red" onclick="offOpening('${o.id}')">Remove</button></td></tr>`).join(''):'<tr><td colspan="6" class="dim" style="padding:18px;text-align:center">No opening balances added.</td></tr>');}
+
+/* ───────── loans (1.45.0) — private Admin list sfin_loans ───────── */
+let loanEdit=null;
+const lv=id=>document.getElementById(id).value.trim();
+function clearLoan(){['lLender','lEmi','lDay','lLeft','lLast','lLastAmt','lOut','lOutDate','lNotes'].forEach(i=>document.getElementById(i).value='');loanEdit=null;document.getElementById('lSave').textContent='+ Add loan';}
+function saveLoan(){const lender=lv('lLender').toUpperCase();if(!lender)return alert('Type the lender name.');const num=i=>lv(i)===''?null:+lv(i);
+  const L=get(K.loans,[]),o={lender,emi:num('lEmi'),day:num('lDay'),left:num('lLeft'),lastDate:lv('lLast'),lastAmt:num('lLastAmt'),out:num('lOut'),outDate:lv('lOutDate'),notes:lv('lNotes'),updated:today()};
+  if(loanEdit){const i=L.findIndex(x=>x.id===loanEdit);if(i>=0)L[i]=Object.assign({},L[i],o);}else L.push(Object.assign({id:newId()},o));
+  set(K.loans,L);clearLoan();renderLoans();toast('✓ Loan saved');}
+function editLoan(id){const o=get(K.loans,[]).find(x=>x.id===id);if(!o)return;loanEdit=id;const put=(i,v)=>document.getElementById(i).value=v==null?'':v;
+  put('lLender',o.lender);put('lEmi',o.emi);put('lDay',o.day);put('lLeft',o.left);put('lLast',o.lastDate);put('lLastAmt',o.lastAmt);put('lOut',o.out);put('lOutDate',o.outDate);put('lNotes',o.notes);document.getElementById('lSave').textContent='✓ Update loan';window.scrollTo({top:0,behavior:'smooth'});}
+function removeLoan(id){if(!confirm('Remove this loan from the list?'))return;set(K.loans,get(K.loans,[]).filter(x=>x.id!==id));renderLoans();}
+function renderLoans(){const L=get(K.loans,[]).slice().sort((a,b)=>String(a.lender).localeCompare(String(b.lender)));const m=v=>v==null||v===''?'—':inr(v);
+  const tot=L.reduce((a,o)=>a+(+o.emi||0),0);
+  document.getElementById('tLoans').innerHTML='<tr><th>#</th><th>Lender</th><th class="n">EMI</th><th>Debit day</th><th class="n">EMIs left</th><th>Last EMI</th><th class="n">Outstanding</th><th>Notes</th><th></th></tr>'+(L.length?L.map((o,i)=>`<tr><td class="dim">${i+1}</td><td>${esc(o.lender)}</td><td class="n">${m(o.emi)}</td><td>${o.day?esc(o.day)+' of each month':'—'}</td><td class="n">${o.left==null?'—':esc(o.left)}</td><td>${o.lastDate?esc(o.lastDate)+(o.lastAmt!=null?' · '+inr(o.lastAmt):''):'—'}</td><td class="n">${m(o.out)}${o.out!=null&&o.outDate?'<br><span class="dim">as of '+esc(o.outDate)+'</span>':''}</td><td class="dim">${esc(o.notes||'')}</td><td style="white-space:nowrap"><button class="btn sm" onclick="editLoan('${o.id}')">✏️</button> <button class="btn sm red" onclick="removeLoan('${o.id}')">Remove</button></td></tr>`).join('')+`<tr class="tot"><td></td><td>Total EMI each month</td><td class="n">${inr(tot)}</td><td colspan="6"></td></tr>`:'<tr><td colspan="9" class="dim" style="padding:18px;text-align:center">No loans yet. Add them above.</td></tr>');}
 
 /* ───────── only the Admin and Sub Admin ───────── */
 function start(){document.getElementById('app').style.display='';render();pickBank();}
