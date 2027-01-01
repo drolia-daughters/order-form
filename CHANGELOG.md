@@ -2,6 +2,7 @@
 
 | Version | Date | What changed |
 |---|---|---|
+| 1.46.4 | 1 Jan 2027 | Targets reward: earned at 120% of the month's earnings target and only when the month makes no loss (was 90%); shows how much is left to 120% |
 | 1.46.3 | 1 Jan 2027 | Targets: monthly reward for each admin at 90% of the earnings target, shown in the TARGET box and the Targets tab (how much is left, or Earned). The reward amount is pasted in like the targets (month, Reward, , amount) and kept in the private Admin list. It only shows the reward; nothing is paid |
 | 1.46.2 | 1 Jan 2027 | Main Page TARGET button (Admin and Sub Admin only): also shows the latest 3 sales bills (with today's and this month's sales) and the latest 3 purchases (orders placed, goods in, purchase bills); updates by itself after each new entry |
 | 1.46.1 | 1 Jan 2027 | Main Page: big 🎯 TARGET button at the top for the Admin and Sub Admin, always there (shows this month's figures once targets are saved); opens Smart Finance on the Targets tab. Staff logins don't see it |

@@ -47,8 +47,9 @@
     T.behind = Math.max(0, T.target - T.earned);
     T.pctBehind = T.target ? Math.round(T.behind / T.target * 1000) / 10 : 0;
     T.loss = T.earned - T.expenses;
-    // 1.46.3: reward for each admin when 90% of the month's earnings target is reached
-    T.reward = +M.reward || 0; T.need90 = Math.round(T.target * 0.9); T.toReward = Math.max(0, T.need90 - T.earned); T.rewardEarned = T.reward > 0 && T.target > 0 && T.earned >= T.need90;
+    // 1.46.4: reward for each admin when 120% of the month's earnings target is reached AND the month makes no loss
+    T.reward = +M.reward || 0; T.need = Math.round(T.target * 1.2); T.toReward = Math.max(0, T.need - T.earned); T.noLoss = T.loss >= 0;
+    T.rewardEarned = T.reward > 0 && T.target > 0 && T.earned >= T.need && T.noLoss;
     T.uncounted = rows.filter(function (r) { return r.earned == null; }).map(function (r) { return r.name; });
     return T;
   }
@@ -71,7 +72,7 @@
     lines.forEach(function (l) {
       var M = D.months[l.month] = D.months[l.month] || { rows: [], expenses: 0 };
       if (norm(l.name) === 'EXPENSES') { M.expenses = l.val != null ? l.val : l.pcs; return; }
-      if (norm(l.name) === 'REWARD') { M.reward = l.val != null ? l.val : l.pcs; return; }   // 1.46.3: reward for each admin at 90% of the earnings target (not a target row)
+      if (norm(l.name) === 'REWARD') { M.reward = l.val != null ? l.val : l.pcs; return; }   // reward for each admin (not a target row); earned at 120% of the earnings target with no loss
       var r = (M.rows || []).find(function (x) { return norm(x.name) === norm(l.name); });
       if (!r) { r = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: l.name }; M.rows.push(r); }
       if (l.pcs != null && l.val != null) { r.pcs = l.pcs; r.margin = l.val; delete r.amount; } else { r.amount = l.val != null ? l.val : l.pcs; delete r.pcs; delete r.margin; }
