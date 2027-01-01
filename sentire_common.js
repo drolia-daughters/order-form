@@ -431,7 +431,14 @@ ST.parties=()=>{const s=new Set(ST.get(ST.K.parties,[]));s.add(ST.STOCK);ST.orde
 // Test-report customer name → Command Center party ('' when not sure — the Test Reports page asks once)
 ST.partyFor=function(name){if(!name)return '';const al=ST.get(ST.K.alias,{});const up=String(name).trim().toUpperCase();if(al[up]!==undefined)return al[up];
   const ps=ST.parties(),k=pk(name);let hit=ps.find(p=>pk(p)===k);if(hit)return hit;
+  const sb=k&&ST.get(ST.K.fin,[]).find(e=>e.kind==='sale'&&pk(e.party)===k);if(sb)return String(sb.party).toUpperCase();   // 1.47.1: a customer who has a sales bill but no order sheet
   const c=ps.filter(p=>{const q=pk(p);return k.length>=3&&q.length>=3&&(q.startsWith(k)||k.startsWith(q));});return c.length===1?c[0]:'';};
+/* 1.47.1: one customer written in two ways (order sheet JNP TARDERS, sales bill JNP TRADERS). The name table of the test reports (alias) also joins these.
+   ST.orderFits = this order belongs to that customer: by its own name, or by the name on its sales bill. */
+ST.mainName=n=>{const a=ST.get(ST.K.alias,{})[String(n||'').trim().toUpperCase()];return a||n;};
+ST.sameCust=(a,b)=>ST.sameParty(ST.mainName(a),ST.mainName(b));
+ST.orderBills=(o,sales)=>{const nos=String(o.billNo||'').toUpperCase().split(/\s*,\s*/).filter(Boolean);return (sales||ST.get(ST.K.fin,[]).filter(e=>e.kind==='sale')).filter(e=>(e.orderNo&&e.orderNo===o.orderNo)||nos.includes(String(e.invoiceNo||'').toUpperCase()));};
+ST.orderFits=(o,p,sales)=>ST.sameCust(o.partyName,p)||ST.orderBills(o,sales).some(e=>ST.sameCust(e.party,p));
 ST.invoiceFor=function(o){if(!o)return null;const f=ST.get(ST.K.fin,[]).filter(e=>e.kind==='sale');
   let e=o.billNo?f.find(x=>String(x.invoiceNo||'').toUpperCase()===String(o.billNo).toUpperCase()):null;if(!e)e=f.find(x=>x.orderNo===o.orderNo);
   if(e)return {no:e.invoiceNo,date:e.date,total:e.total,id:e.id};return o.billNo?{no:o.billNo,date:o.dod||'',total:o.billTotal||''}:null;};
@@ -447,18 +454,20 @@ ST.allocate=function(){const out={},cells=ST.cells(),orders=ST.orders().filter(o
     out[c.sn]={orderNo:o?o.orderNo:'',idx:i,invoiceNo:e.invoiceNo,invDate:e.date,capOk:true,manual:true,manualInv:true,byInvoice:!o};if(o)left[o.orderNo+'#'+i]--;});
   const fixed=cells.filter(c=>c.orderFix&&!c.invoiceFix);fixed.forEach(c=>{const o=orders.find(x=>x.orderNo===c.orderFix);let i=o?ST.items(o).findIndex(it=>ST.typeKey(it.type)===ST.typeKey(c.type)):-1;if(i<0)i=0;out[c.sn]={orderNo:c.orderFix,idx:i,capOk:true,manual:true};if(o)left[o.orderNo+'#'+i]--;});
   const byP={};cells.filter(c=>!c.orderFix&&!c.invoiceFix).forEach(c=>{const p=ST.cellParty(c);if(!p)return;(byP[p]=byP[p]||[]).push(c);});
-  Object.keys(byP).forEach(p=>{const os=orders.filter(o=>pk(o.partyName)===pk(p));
-    byP[p].sort((a,b)=>String(a.testDate||'').localeCompare(String(b.testDate||''))||String(a.sn).localeCompare(String(b.sn))).forEach(c=>{
+  Object.keys(byP).forEach(p=>{const os=orders.filter(o=>ST.orderFits(o,p,salesAll)),last={};os.forEach(o=>{last[o.orderNo]=[String(o.dod||'').slice(0,10)].concat(o.dod?ST.orderBills(o,salesAll).map(e=>String(e.date||'').slice(0,10)):[]).sort().pop();});   // 1.47.1: sent in lots: the last bill of the order counts
+    byP[p].sort((a,b)=>String(a.testDate||'').localeCompare(String(b.testDate||''))||String(a.sn).localeCompare(String(b.sn)));
+    // 1.47.1: the best fits of ALL load cells are placed first, so a load cell with another wire never takes the place of the right one
+    for(const gap of [3,15])for(const pass of [1,2,3])byP[p].forEach(c=>{if(out[c.sn])return;
       const tk=ST.typeKey(c.type),cn=ST.capNum(c.capacity);let best=null;
       const td=String(c.testDate||'').slice(0,10),cw=ST.wireStd(c.cable);
       // 1.9.1: a load cell tested AFTER the order was despatched cannot be in that despatch. Pass 1 = same capacity + same wire, 2 = same capacity, 3 = type only
-      for(const pass of [1,2,3])for(const o of os){if(best)break;const dd=String(o.dod||'').slice(0,10);if(dd&&td&&td>dd)continue;
+      for(const o of os){if(best)break;const dd=last[o.orderNo];if(dd&&td&&td>dd)continue;if(td&&o.date&&ST.daysBetween(td,String(o.date).slice(0,10))>gap)continue;   // 1.47.1: first the orders already made at the test (up to 3 days later), then up to 15 days later; older tests = an earlier sale
         ST.items(o).forEach((it,i)=>{if(best||left[o.orderNo+'#'+i]<=0||ST.typeKey(it.type)!==tk)return;const ic=ST.capNum(it.capacityActual||it.capacity);if(pass<=2&&ic!==cn)return;if(pass===1&&cw&&ST.wireStd(it.wire)!==cw)return;best={orderNo:o.orderNo,idx:i,capOk:ic===cn,wireOk:!cw||ST.wireStd(it.wire)===cw};});}
       if(best){left[best.orderNo+'#'+best.idx]--;out[c.sn]=best;}});});
   // 1.6.0: no order? link to the party's sales invoice by date — the first bill on/after the test date (within 45 days)
   const sales=ST.get(ST.K.fin,[]).filter(e=>e.kind==='sale'&&e.date).sort((a,b)=>String(a.date).localeCompare(String(b.date)));
   cells.forEach(c=>{if(out[c.sn]||c.orderFix||c.invoiceFix)return;const p=ST.cellParty(c);if(!p)return;const td=String(c.testDate||'').slice(0,10);if(!td)return;
-    const e=sales.find(x=>ST.sameParty(x.party,p)&&x.date>=td&&ST.daysBetween(td,x.date)<=45);if(e)out[c.sn]={invoiceNo:e.invoiceNo,invDate:e.date,byInvoice:true};});
+    const e=sales.find(x=>ST.sameCust(x.party,p)&&x.date>=td&&ST.daysBetween(td,x.date)<=45);if(e)out[c.sn]={invoiceNo:e.invoiceNo,invDate:e.date,byInvoice:true};});
   return out;};
 /* 1.40.0: which serial numbers belong on which SALES BILL.
    A number is put on a bill only when it fits: same party, tested not later than the bill, same type (ALC / DLC / AS / DS), same wire when the bill tells it, and never more than the billed pieces.
@@ -471,7 +480,7 @@ ST.billMap=function(alloc){const al=alloc||ST.allocate(),out={},by=(a,b)=>String
   const cells=ST.cells().slice().sort(by),used={},room={},ordOf={};
   bills.forEach(e=>{const it=Array.isArray(e.items)?e.items.filter(i=>+i.qty>0):[];room[e.id]=it.map(i=>({f:ST.lcFam(i.product),w:ST.lcWire(i.product),n:+i.qty})).filter(i=>i.f);
     out[e.id]={cells:[],extra:[],need:room[e.id].reduce((s,i)=>s+i.n,0),known:it.length>0};
-    const o=orders.find(o=>o.status!=='cancelled'&&((e.orderNo&&o.orderNo===e.orderNo)||(o.billNo&&String(o.billNo).toUpperCase()===String(e.invoiceNo).toUpperCase())));if(o&&ST.orderIs(o,e.party))ordOf[e.id]=o.orderNo;});
+    const o=orders.find(o=>o.status!=='cancelled'&&((e.orderNo&&o.orderNo===e.orderNo)||(o.billNo&&String(o.billNo).toUpperCase()===String(e.invoiceNo).toUpperCase())));if(o&&(ST.orderIs(o,e.party)||ST.sameCust(o.partyName,e.party)))ordOf[e.id]=o.orderNo;});
   const line=(e,c,exact)=>room[e.id].find(l=>{if(l.n<=0||l.f!==ST.lcFam(c.type))return false;const w=ST.wireStd(c.cable);if(!l.w||!w)return !exact;return w===l.w||(!/\d/.test(l.w)&&w.indexOf(l.w)===0);});
   const put=(e,c,l)=>{if(l)l.n--;used[c.sn]=1;out[e.id].cells.push(c);};
   cells.forEach(c=>{const a=al[c.sn];if(!a||!a.manualInv)return;const e=bills.find(x=>String(x.invoiceNo).toUpperCase()===String(a.invoiceNo||'').toUpperCase());if(e)put(e,c,line(e,c,true)||line(e,c,false));});
@@ -480,7 +489,7 @@ ST.billMap=function(alloc){const al=alloc||ST.allocate(),out={},by=(a,b)=>String
     if(!out[e.id].known){mine.forEach(c=>put(e,c));return;}
     [true,false].forEach(x=>mine.forEach(c=>{if(used[c.sn]||(day(c)&&e.date&&day(c)>e.date))return;const l=line(e,c,x);if(l)put(e,c,l);}));});
   cells.forEach(c=>{if(used[c.sn]||c.orderFix||!day(c))return;const a=al[c.sn],p=ST.cellParty(c);if(!p||ST.isStock(p)||(a&&a.orderNo&&!bills.some(e=>ordOf[e.id]===a.orderNo)))return;   // its own order is not billed yet: wait for that bill
-    for(const x of [true,false]){const e=bills.find(e=>e.date>=day(c)&&ST.daysBetween(day(c),e.date)<=45&&ST.sameParty(e.party,p)&&line(e,c,x));if(e){put(e,c,line(e,c,x));break;}}});
+    for(const x of [true,false]){const e=bills.find(e=>e.date>=day(c)&&ST.daysBetween(day(c),e.date)<=45&&ST.sameCust(e.party,p)&&line(e,c,x));if(e){put(e,c,line(e,c,x));break;}}});
   bills.forEach(e=>{const ono=ordOf[e.id];cells.forEach(c=>{const a=al[c.sn];if(!used[c.sn]&&a&&((ono&&a.orderNo===ono)||(!a.orderNo&&a.byInvoice&&String(a.invoiceNo).toUpperCase()===String(e.invoiceNo).toUpperCase()))){out[e.id].extra.push(c);used[c.sn]=1;}});});
   Object.values(out).forEach(b=>b.cells.sort((a,b)=>String(a.sn).localeCompare(String(b.sn))));return out;};
 /* 1.41.0: the client of an order: the name on the order sheet, or the name its factory job was changed to */
