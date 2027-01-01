@@ -2,6 +2,7 @@
 
 | Version | Date | What changed |
 |---|---|---|
+| 1.47.0 | 1 Jan 2027 | Testing login: the Main Page has only Jobs in production, Repairs pending and 📂 Migration (no payments, orders or quick actions). For users ticked for "Migration — test reports only" on the Users page (sanjay testing). He attaches the folder with the test reports; the load cells go to the Detail Test Report by serial number. He sees only his own uploads, not the Migration of the Admins and Accounts. Clients, orders and bills set by hand are kept; an older test never replaces a newer one |
 | 1.46.4 | 1 Jan 2027 | Targets reward: earned at 120% of the month's earnings target and only when the month makes no loss (was 90%); shows how much is left to 120% |
 | 1.46.3 | 1 Jan 2027 | Targets: monthly reward for each admin at 90% of the earnings target, shown in the TARGET box and the Targets tab (how much is left, or Earned). The reward amount is pasted in like the targets (month, Reward, , amount) and kept in the private Admin list. It only shows the reward; nothing is paid |
 | 1.46.2 | 1 Jan 2027 | Main Page TARGET button (Admin and Sub Admin only): also shows the latest 3 sales bills (with today's and this month's sales) and the latest 3 purchases (orders placed, goods in, purchase bills); updates by itself after each new entry |

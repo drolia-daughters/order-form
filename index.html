@@ -194,10 +194,13 @@ if(window.SentireAuth&&SentireAuth.filterApps)SentireAuth.filterApps(APPS); // r
  _A.ready.then(p=>{if(!p)return;const _now=_sig(p);let _k='st_menu_reload';if(_was&&_now!==_was&&sessionStorage.getItem(_k)!==_now){sessionStorage.setItem(_k,_now);location.reload();}});}}
 // 1.18.3: 📂 Migration — in the Accounts section of the menu, for the Admin, Sub Admin and users ticked for Migration on the Users page (e.g. User 10)
 {const _A=window.SentireAuth;if(!_A||!_A.enabled||_A.isSecurityAdmin()||(_A.user&&Array.isArray(_A.user.apps)&&_A.user.apps.indexOf('migration.html')>=0)){const _p=APPS.findIndex(a=>a.key==='purchase');APPS.splice(_p>=0?_p+1:APPS.length,0,{key:'migration',file:'migration.html',name:'Migration',short:'Migrate',ic:'📂',c:'#0ea5e9',desc:'Folders for Sales, Purchases, L.R. copy, Banking and Other documents — save files, press Migrate, they are posted'});}}
+// 1.47.0: the testing login (ticked for "Migration — test reports only" on the Users page, sa01): its Main Page has only the buttons Jobs in production, Repairs pending and Migration.
+let TESTER=false;
+{const _A=window.SentireAuth,_u=_A&&_A.enabled&&_A.user;if(_u&&_u.role!=='Admin'&&!_A.isSecurityAdmin()&&Array.isArray(_u.apps)&&_u.apps.indexOf('test_migration.html')>=0){APPS.push({key:'testmig',file:'test_migration.html',name:'Migration — test reports',short:'Migrate',ic:'📂',c:'#14b8a6',desc:'Attach the test report folder'});TESTER=true;}}
 // The Admin section is for the Admin and Sub Admin only: everyone else does not get the Loadcell Calculator or Cohort at all.
 const ADMIN_KEYS=['machines','calculator','cohort'];
 const ACC_KEYS=['accounts','migration'];   // 1.18.6: Purchase & GRN is opened from Accounts & Reports only
-const HIDDEN_KEYS=['tests','purchase'];   // Detail Test Report: opened from Masters, not listed in the menus   // the Accounts section: Accounts & Reports, Purchase & GRN
+const HIDDEN_KEYS=['tests','purchase','testmig'];   // Detail Test Report: opened from Masters, not listed in the menus   // the Accounts section: Accounts & Reports, Purchase & GRN
 const IS_ADMIN=!window.SentireAuth||!SentireAuth.enabled||SentireAuth.isSecurityAdmin();
 /* 1.27.0: Ask Cohort box on the Main Page — Admins only. Opens Cohort → Ask with the question answered. */
 if(IS_ADMIN){const _ac=document.getElementById('askCohort');if(_ac)_ac.style.display='block';}
@@ -299,7 +302,7 @@ const H=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','
 function goDo(key,fn,tab){go(key);if(!fn&&!tab)return;let tries=0;
   const run=()=>{const f=document.querySelector('#v-'+key+' iframe'),w=f&&f.contentWindow;try{if(!w||w.location.href==='about:blank'||w.document.readyState!=='complete')throw 0;if(tab){if(w.showView)w.showView(tab);else if(w.showV)w.showV(tab);}if(fn)fn(w);}catch(e){if(++tries<40)setTimeout(run,250);}};
   setTimeout(run,150);}
-function drill(i){const x=KPI_CARDS[i];if(!x)return;const a=byKey(x.k);let rows=[];try{rows=x.list?x.list():[];}catch(e){rows=[];}
+function drill(i){const x=KPI_CARDS[i];if(!x)return;if(x.open){go(x.k);return;}const a=byKey(x.k);let rows=[];try{rows=x.list?x.list():[];}catch(e){rows=[];}
   const d=document.createElement('div');d.className='dd-bg';d.style.setProperty('--c',x.c);
   d.innerHTML='<div class="dd" style="--c:'+x.c+'"><div class="dd-h"><h3>'+H(x.label)+'</h3><span class="n">'+H(x.val)+'</span></div><div class="dd-b">'
    +(rows.length?'<table><thead><tr>'+x.cols.map(c=>'<th>'+H(c)+'</th>').join('')+'<th></th></tr></thead><tbody>'+rows.map((r,k)=>'<tr class="r" data-r="'+k+'">'+r.c.map(v=>'<td>'+H(v)+'</td>').join('')+'<td class="go">Open ›</td></tr>').join('')+'</tbody></table>'
@@ -356,6 +359,7 @@ function refreshStats(){
   const salesCards=SG.map((g,i)=>({k:'accounts',tab:'sales',label:g+' sales · '+monTxt,val:sg[g].pcs.toLocaleString('en-IN')+' pcs',
     list:()=>sg[g].rows.slice().sort((a,b)=>String(b.d).localeCompare(a.d)).map(r=>({c:r.c})),cols:['Date','Bill','Party','Item','Pcs'],
     sub:sg[g].bills.size+' bill'+(sg[g].bills.size===1?'':'s')+' this month',c:['#3b82f6','#22c55e','#f59e0b','#ec4899'][i]}));
+  const rp=TESTER?load('repairs_jobs').filter(r=>r.status!=='Dispatched'&&r.status!=='Scrapped'):[];
   const cards=[
     ...salesCards,
     {k:'orders',tab:'db',label:'Orders to approve',val:awaiting,list:()=>!canApv?[]:orders.map((o,i)=>[o,i]).filter(([o])=>o.status==='awaiting').map(([o,i])=>({c:[o.orderNo,o.partyName,fd(o.date),itemsTxt(o)],fn:w=>{w.showView('db');w.viewOrder(i);}})),cols:['Order','Party','Date','Items'],sub:'waiting before production',c:'#a855f7',alert:awaiting>0},
@@ -370,10 +374,14 @@ function refreshStats(){
     {k:'inventory',tab:'items',label:'Low-stock items',val:low,list:()=>load('inv_items').filter(i=>(i.reorder||0)>0&&(i.stock||0)<=i.reorder).map(i=>({c:[i.code,i.name&&i.name!==i.code?i.name:'',(i.stock||0)+' '+(i.unit||''),i.reorder,i.supplier||'']})),cols:['Code','Name','In stock','Reorder at','Supplier'],sub:'at or below reorder level',c:'#f59e0b',alert:low>0},
     {k:'accounts',label:'This month',val:inr(inc-exp),list:()=>fin.slice().sort((a,b)=>String(b.date).localeCompare(a.date)).map(e=>({c:[fd(e.date),e.type==='income'?'In':'Out',e.party||e.desc||e.category||'',e.invoiceNo||e.ref||'',(e.type==='income'?'+':'−')+inr(+e.amount||0)]})),cols:['Date','In / Out','Party / details','Ref','Amount'],sub:'in '+inr(inc)+' · out '+inr(exp),c:'#06b6d4'}
   ];
+  if(TESTER){cards.splice(0,cards.length,cards.find(x=>x.label==='Jobs in production'),
+    {k:'repairs',tab:'open',label:'Repairs pending',val:rp.length,list:()=>rp.slice().sort((a,b)=>String(a.received||'').localeCompare(String(b.received||''))).map(r=>({c:[r.rma||'',r.party||'',r.product||'',r.status||'',r.received?fd(r.received):'']})),cols:['Ref','Party','Item','Status','Received'],sub:'not yet sent back',c:'#f97316'},
+    {k:'testmig',label:'Migration',val:'📂',sub:'attach test report folder',c:'#14b8a6',open:1});
+    const hm=document.querySelector('#v-home .home');[...hm.children].forEach(x=>{if(!x.classList.contains('hello')&&x.id!=='kpis')x.style.display='none';});document.getElementById('kpis').style.marginTop='18px';}
   KPI_CARDS=cards;
   document.getElementById('kpis').innerHTML=cards.filter(x=>byKey(x.k)).map(x=>`<button class="kpi${x.alert?' alert':''}" style="--c:${x.c}" onclick="drill(${KPI_CARDS.indexOf(x)})" title="Click to see the list"><div class="k-label">${x.label}</div><div class="k-val">${x.val}</div><div class="k-sub">${x.sub}</div></button>`).join('');
   const setBadge=(k,n)=>{const b=document.getElementById('b-'+k);if(b){b.textContent=n;b.classList.toggle('show',n>0);}};
-  setBadge('orders',awaiting+chase);setBadge('production',apv+pickups);setBadge('reminders',(rs.today||0)+(rs.overdue||0));setBadge('inventory',low);setBadge('jobwork',jwOverdue);
+  setBadge('orders',awaiting+chase);setBadge('production',TESTER?0:apv+pickups);setBadge('reminders',(rs.today||0)+(rs.overdue||0));setBadge('inventory',low);setBadge('jobwork',jwOverdue);
 }
 window.addEventListener('storage',()=>{if(current==='home')refreshStats();});
 // 1.5.0: invoices shared from WhatsApp are waiting → open Accounts (it migrates them)
