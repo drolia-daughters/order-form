@@ -63,7 +63,7 @@ input:disabled,select:disabled{opacity:.55;cursor:not-allowed;}
 <div class="topbar"><div class="topbar-brand"><div class="icon">FP</div><h1>Factory Production</h1><span>PHASE 3</span></div>
 <div class="tab-bar"><button class="tab-btn active" onclick="showV('board')">Master Board</button><button class="tab-btn" onclick="showV('dash')">Dashboard</button><button class="tab-btn" onclick="showV('jobs')">All Jobs</button><button class="tab-btn" onclick="showV('add')">+ New Job</button></div></div>
 <div class="main">
-<div class="flow">Flow: <b>Received → Bonding / Assembly → Testing → Laser</b> (<i>🔐 Laser approval, then Laser done</i>) → <b>Packing</b> → <b>Ready</b> (📦 boxes &amp; weight → 📲 pickup WhatsApp to transporter, before 2 PM) → 🧾 Bill &amp; E-way bill → L.R. → 📦 <b>Dispatched</b> + WhatsApp to customer. &nbsp;Approvals: Admin, Sub Admin or Authorised person (set up in Masters).</div>
+<div class="flow">Flow: <b>Received → Bonding / Assembly → Testing → Laser</b> (<i>🔐 approval for Advance parties</i>) → <b>Packing</b> → <b>Ready</b> (📦 boxes &amp; weight → 📲 pickup WhatsApp to transporter, before 2 PM) → 🧾 Bill &amp; E-way bill → L.R. → 📦 <b>Dispatched</b> + WhatsApp to customer. &nbsp;Approvals: Admin, Sub Admin or Authorised person (set up in Masters).</div>
 <div class="banner" id="pickupBanner"></div>
 <div class="apv-banner" id="apvBanner"></div>
 
@@ -200,7 +200,7 @@ async function approveLaser(no){const j=getJob(no);if(!j||(j.stage!=='Laser'&&j.
     if(!go)return;if(!(await overrideAdvance([j])))return;}}
   const r=await (loginApprove)({title:'Approve LASER — '+j.jobNo,action:'Laser approval',ref:j.jobNo,lines:lines(j,['Laser text: '+((o&&o.laserLogo)||'—'),(o&&o.logoImage)?'Logo image: attached (check it before laser)':'Logo image: none','Testing is complete — job is in the Laser stage.'])});
   if(!r)return;mutate(no,x=>{x.approvals=x.approvals||{};x.approvals.laser=r;x.stage='Laser';hist(x,'Laser','Laser approved by '+r.by+' ('+r.role+')');});toast('🔐 Laser approved by '+r.by);refreshAll();}
-async function laserDone(no){const j=getJob(no);if(!j||j.stage!=='Laser')return;if(!(j.approvals&&j.approvals.laser)){alert('Laser is not approved yet for '+no+'.\nPress 🔐 Laser approval first.');return;}
+async function laserDone(no){const j=getJob(no);if(!j||j.stage!=='Laser')return;if(ST.needLaser(j,orderOf(j))){alert('Laser is not approved yet for '+no+'.\nPress 🔐 Laser approval first.');return;}
   mutate(no,x=>{x.stage='Packing';hist(x,'Packing','Laser done → Packing');});toast('→ Packing');refreshAll();notifyAcs(no);}
 // After laser: WhatsApp the Accounts officer (ACS) to prepare the bill. The message carries NO rates — only the ACS sees those, inside the app.
 async function notifyAcs(no){const j=getJob(no);if(!j)return;const o=orderOf(j),ph=(localStorage.getItem('ordersheet_acs_phone')||'').trim();
@@ -469,7 +469,7 @@ async function stepBack(no){const j=getJob(no);if(!j)return;const i=STAGE_IDX[j.
 
 /* Which buttons a job shows, by stage */
 function flags(j){const a=j.approvals||{};const f=[];
-  if(j.stage==='Laser'&&!a.laser)f.push('<span class="flag wait">🔐 needs laser approval</span>');
+  if(ST.needLaser(j,orderOf(j)))f.push('<span class="flag wait">🔐 needs laser approval</span>');
   if(a.laser&&STAGE_IDX[j.stage]>=STAGE_IDX.Laser)f.push('<span class="flag ok" title="'+E(a.laser.by+' · '+new Date(a.laser.at).toLocaleString('en-IN'))+'">✓ laser: '+E(a.laser.by)+'</span>');
   if(ST.canBill()&&j.orderRef&&(j.stage==='Laser'||j.stage==='Ready')&&!j.billNo)f.push('<span class="flag wait">🧾 bill details ready (💰)'+(j.boxes?' · '+E(j.boxes)+' box, '+E(j.weight||'—')+' kg':'')+'</span>');
   if(j.stage==='Ready'&&!j.packedAt&&!isSelfJ(j))f.push('<span class="flag warn">enter boxes & weight</span>');
@@ -489,7 +489,7 @@ function actions(j,compact){const no=E(j.jobNo);const a=j.approvals||{};let h=''
   if(isCanc(j))return '<span class="flag bad" style="text-decoration:none;">✕ ORDER CANCELLED — STOP WORK</span>';
   if(j.stage==='Bonding')h+=B('bond','bondingDone','✅ Bonding done','Enter the load cells bonded and the strain gauges used, then move to Testing')+B('','advance','→ Next','Bonding / Assembly done somewhere else – move straight to Testing without the gauge count');
   else if(STAGE_IDX[j.stage]<=STAGE_IDX.Testing)h+=B('','advance','→ Next','Move to '+STAGES[STAGE_IDX[j.stage]+1]);
-  if(j.stage==='Laser')h+=a.laser?B('','laserDone','→ Next','Laser done – move to Packing'):B('apv','approveLaser','🔐 Laser approval','Admin / Sub Admin / Authorised approves laser');
+  if(j.stage==='Laser')h+=!ST.needLaser(j,orderOf(j))?B('','laserDone','→ Next','Laser done – move to Packing'):B('apv','approveLaser','🔐 Laser approval','Admin / Sub Admin / Authorised approves laser');
   if(ST.canBill()&&(j.stage==='Laser'||j.stage==='Ready')&&j.orderRef)h+=B('bill','billDetails','💰 Bill details','Order details with rates — for Accounts');
   if(j.stage==='Packing')h+=B('wa','sticker','🏷️ Sticker','Print the box sticker (2 on one A4) — printing it moves the goods to Ready')+B('','packingToReady','→ Next','Packing done — move to Ready');
   if(j.stage==='Ready')h+=B('wa','sticker','🏷️ Sticker','View / print the box sticker (2 on one A4)');
@@ -530,7 +530,7 @@ function renderDash(){const jobs=VJ(true),today=ST.today();const active=jobs.fil
   document.getElementById('waitList').innerHTML=wait.length?wait.map(w=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border);font-size:12px;"><span><strong>${E(w.j.party)}</strong> · ${E(w.j.jobNo)} · <span style="color:#c084fc">${w.what}</span></span><span>${actions(w.j,true)}</span></div>`).join(''):'<p style="color:var(--text-muted);font-size:13px;">Nothing waiting ✓</p>';
   document.getElementById('urgList').innerHTML=overdue.length?overdue.map(j=>`<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:12px;"><span><strong>${E(j.party)}</strong> · ${E(j.jobNo)} · ${j.stage}</span><span style="color:var(--red);font-family:var(--mono);font-size:10px;">Due: ${ST.fmtDate(j.target)}</span></div>`).join(''):'<p style="color:var(--text-muted);font-size:13px;">No overdue jobs</p>';}
 function pendingActions(jobs){const out=[];jobs.forEach(j=>{const a=j.approvals||{};
-  if(j.stage==='Laser'&&!a.laser)out.push({j,what:'🔐 Laser approval'});
+  if(ST.needLaser(j,orderOf(j)))out.push({j,what:'🔐 Laser approval'});
   if(j.stage==='Ready'&&!j.pickupMsgAt&&!isSelfJ(j))out.push({j,what:'📲 Pickup WhatsApp'});
 });return out;}
 // Banners: pickup messages before the cut-off (2 PM) and approvals waiting
@@ -586,22 +586,23 @@ function exportJobsCSV(){const jobs=g(JK);if(!jobs.length)return alert('No jobs.
 ST.attachCalendar(document.getElementById('jf_target'));
 // ─── ADVANCE PARTIES: pop-up for Admins / approvers when a job is ready for laser but the advance is not received ───
 // Approve-anyway: 2 confirmations, then an Admin's login ID + password. Returns true when the override is recorded.
-async function overrideAdvance(list){
+async function overrideAdvance(list){const R=ST.aprRules(),on=['sure1','sure2','password'].filter(k=>R[k]),step=k=>'Step '+(on.indexOf(k)+1)+' of '+on.length;   // 1.48.0: each step has its own switch in Masters → Approvers
   const names=list.map(x=>E(x.jobNo)+' · '+E(x.party)).join('<br>');
-  const c1=await ST.modal({title:'⚠ Approve laser WITHOUT full advance?',sub:'Step 1 of 3',html:'<div style="font-size:13px;line-height:1.5">'+names+'<br><br>The advance is <b>below '+ST.ADV_MIN+'%</b>. Are you sure you want to approve the laser / logo anyway?</div>',buttons:[{label:'Cancel',value:false},{label:'Yes, continue',cls:'pri',value:true}]});
+  const c1=!R.sure1||await ST.modal({title:'⚠ Approve laser WITHOUT full advance?',sub:step('sure1'),html:'<div style="font-size:13px;line-height:1.5">'+names+'<br><br>The advance is <b>below '+ST.ADV_MIN+'%</b>. Are you sure you want to approve the laser / logo anyway?</div>',buttons:[{label:'Cancel',value:false},{label:'Yes, continue',cls:'pri',value:true}]});
   if(!c1)return false;
-  const c2=await ST.modal({title:'⚠ Are you REALLY sure?',sub:'Step 2 of 3',html:'<div style="font-size:13px;line-height:1.5">After the laser / logo is done, <b>the goods cannot be sold to any other party</b>.<br><br>Press OK only if you trust this party to pay.</div>',buttons:[{label:'Cancel',value:false},{label:'OK — I am sure',cls:'pri',value:true}]});
+  const c2=!R.sure2||await ST.modal({title:'⚠ Are you REALLY sure?',sub:step('sure2'),html:'<div style="font-size:13px;line-height:1.5">After the laser / logo is done, <b>the goods cannot be sold to any other party</b>.<br><br>Press OK only if you trust this party to pay.</div>',buttons:[{label:'Cancel',value:false},{label:'OK — I am sure',cls:'pri',value:true}]});
   if(!c2)return false;
-  const who=await ST.modal({title:'🔐 Admin password needed',sub:'Step 3 of 3',html:'<label>Admin login ID</label><input id="ov_id" autocomplete="off" autocapitalize="none"><label>Admin password</label><input id="ov_pw" type="password" autocomplete="off">',
+  const U=window.SentireAuth&&SentireAuth.user;if(!R.password&&window.SentireAuth&&SentireAuth.canApprove&&!SentireAuth.canApprove()){alert('Your login does not have the right to approve.');return false;}
+  const who=!R.password?{by:(U&&(U.name||U.login_id))||'Admin'}:await ST.modal({title:'🔐 Admin password needed',sub:step('password'),html:'<label>Admin login ID</label><input id="ov_id" autocomplete="off" autocapitalize="none"><label>Admin password</label><input id="ov_pw" type="password" autocomplete="off">',
     buttons:[{label:'Cancel',value:null},{label:'✓ Approve anyway',cls:'ok',onClick:async(ov,err)=>{const id=ov.querySelector('#ov_id').value,pw=ov.querySelector('#ov_pw').value;
       if(!id||!pw){err.textContent='Enter the Admin login ID and password.';return false;}
       try{return {by:await SentireAuth.verifyAdmin(id,pw)};}catch(e){err.textContent=e.message||'Wrong Admin login ID or password.';ov.querySelector('#ov_pw').value='';return false;}}}]});
   if(!who)return false;
   const me=(window.SentireAuth&&SentireAuth.user&&SentireAuth.user.name)||'';
-  list.forEach(x=>{const o=orderOf(x),ac=o?ST.advanceCheck(o):{};mutate(x.jobNo,y=>{y.laserOverride={by:who.by,pressedBy:me,at:new Date().toISOString(),adv:ac.adv||0};delete y.laserHold;hist(y,y.stage,'Laser advance rule OVERRIDDEN — Admin '+who.by+' confirmed'+(me?' (pressed by '+me+')':''));});});
-  toast('✓ Override saved by Admin '+who.by);return true;}
+  list.forEach(x=>{const o=orderOf(x),ac=o?ST.advanceCheck(o):{};mutate(x.jobNo,y=>{y.laserOverride={by:who.by,pressedBy:me,at:new Date().toISOString(),adv:ac.adv||0};delete y.laserHold;hist(y,y.stage,'Laser advance rule OVERRIDDEN — '+(R.password?'Admin ':'')+who.by+' confirmed'+(me?' (pressed by '+me+')':''));});});
+  toast('✓ Override saved by '+who.by);return true;}
 let advShown='';
-function advanceAlert(){
+function advanceAlert(){if(!ST.aprRules().advance)return;
   if(window.SentireAuth&&SentireAuth.canApprove&&!SentireAuth.canApprove())return;     // only people who can approve laser
   const hold=VJ(true).filter(j=>j.stage==='Laser'&&!(j.approvals&&j.approvals.laser)).map(j=>({j,o:orderOf(j)})).filter(x=>x.o).map(x=>Object.assign(x,{ac:ST.advanceCheck(x.o)})).filter(x=>x.ac.needed&&!x.ac.ok).filter(x=>!x.j.laserOverride).filter(x=>!(x.j.laserHold&&x.j.laserHold.adv===(x.ac.adv||0)));   // already put on hold at this advance → no repeat
   const sig=hold.map(x=>x.j.jobNo+':'+(x.ac.adv||0)).join('|');if(!hold.length||sig===advShown)return;advShown=sig;

@@ -338,7 +338,7 @@ function refreshStats(){
   const inr=n=>'₹'+Math.round(n).toLocaleString('en-IN');
   // Production approvals + pickup messages + payments to chase
   const pj=load('prod_jobs');
-  const apv=pj.filter(j=>j.stage==='Testing').length;
+  const apvJ=pj.filter(j=>window.ST&&ST.needLaser&&ST.needLaser(j,ST.findOrder(j.orderRef))),apv=apvJ.length;
   const pickups=pj.filter(j=>j.stage==='Ready'&&!j.pickupMsgAt).length;
   const cut=(window.ST?ST.company().cutoff:'14:00')||'14:00';
   let rs={};try{rs=JSON.parse(localStorage.getItem('rem_summary'))||{};}catch(e){}
@@ -364,7 +364,7 @@ function refreshStats(){
     ...salesCards,
     {k:'orders',tab:'db',label:'Orders to approve',val:awaiting,list:()=>!canApv?[]:orders.map((o,i)=>[o,i]).filter(([o])=>o.status==='awaiting').map(([o,i])=>({c:[o.orderNo,o.partyName,fd(o.date),itemsTxt(o)],fn:w=>{w.showView('db');w.viewOrder(i);}})),cols:['Order','Party','Date','Items'],sub:'waiting before production',c:'#a855f7',alert:awaiting>0},
     {k:'orders',tab:'pay',label:'Overdue payments',val:overdue,list:()=>!window.ST?[]:orders.map((o,i)=>[o,i,ST.payInfo(o)]).filter(([o,i,x])=>(x.due&&x.over>0&&x.action!=='paid')||x.action==='remind'||x.action==='escalate').map(([o,i,x])=>({c:[o.orderNo,o.partyName,x.due?fd(x.due):'—',x.over>0?x.over+' days':'—',x.label||''],fn:w=>{w.showView('pay');w.viewOrder(i);}})),cols:['Order','Party','Due date','Overdue by','Status'],sub:chase?chase+' reminder/escalation due today':'credit days crossed',c:'#ef4444',alert:overdue>0||chase>0},
-    {k:'production',tab:'board',label:'Production approvals',val:apv,list:()=>pj.filter(j=>j.stage==='Testing').map(j=>jobRow(j)),cols:JOBCOLS,sub:'laser · packing · bill',c:'#a855f7',alert:apv>0},
+    {k:'production',tab:'board',label:'Production approvals',val:apv,list:()=>apvJ.map(j=>jobRow(j)),cols:JOBCOLS,sub:'laser approval waiting',c:'#a855f7',alert:apv>0},
     {k:'production',tab:'board',label:'Pickup WhatsApps',val:pickups,list:()=>pj.filter(j=>j.stage==='Ready'&&!j.pickupMsgAt).map(j=>jobRow(j)),cols:JOBCOLS,sub:'send before '+cut,c:'#25d366',alert:pickups>0},
     {k:'reminders',label:'Reminders this week',list:()=>{const t=today,in7=new Date(Date.now()+7*864e5).toISOString().slice(0,10);let R=load('rem_cache');if(!R.length)R=load('rem_local');
       return R.filter(r=>r.status==='active'&&r.date&&r.date<=in7&&(r.date>=t||r.repeat==='none')).sort((a,b)=>String(a.date).localeCompare(b.date)).map(r=>({c:[fd(r.date)+(r.date<t?' ⚠ overdue':''),r.time||'',r.title||'',r.type||'']}));},cols:['Date','Time','Reminder','Type'],val:rs.week||0,sub:(rs.today?rs.today+' today':'none today')+(rs.overdue?' · '+rs.overdue+' overdue':'')+(rs.review?' · '+rs.review+' to review':''),c:'#f43f5e',alert:(rs.today||0)+(rs.overdue||0)>0},
@@ -384,6 +384,7 @@ function refreshStats(){
   setBadge('orders',awaiting+chase);setBadge('production',TESTER?0:apv+pickups);setBadge('reminders',(rs.today||0)+(rs.overdue||0));setBadge('inventory',low);setBadge('jobwork',jwOverdue);
 }
 window.addEventListener('storage',()=>{if(current==='home')refreshStats();});
+window.sentireRefresh=()=>{try{refreshStats();}catch(e){}};   // 1.48.0: new data never reloads this window (the open app stays as it is)
 // 1.5.0: invoices shared from WhatsApp are waiting → open Accounts (it migrates them)
 (function(){if(!('indexedDB' in window))return;const r=indexedDB.open('sentire-share',1);r.onupgradeneeded=()=>r.result.createObjectStore('files',{keyPath:'id'});
   r.onsuccess=()=>{try{const q=r.result.transaction('files').objectStore('files').count();q.onsuccess=()=>{if(q.result>0&&current!=='accounts')go('accounts');};}catch(e){}};})();
@@ -422,6 +423,8 @@ function handleVoice(t){
 }
 
 // 1.41.0: L.R. copies, job-work bills and sales bills are matched while the Main Page is open
+// 1.48.0: every customer name of a bill, receipt or order is in Masters
+{const mst=()=>{try{const A=window.SentireAuth;if(IS_ADMIN&&(!A||!A.enabled||(window.SentireSync&&SentireSync.isReady())))ST.masterSweep();}catch(e){console.warn(e);}};setTimeout(mst,6000);document.addEventListener('st-ready',()=>setTimeout(mst,3000));document.addEventListener('st-sync',e=>{const k=(e.detail&&e.detail.keys)||[];if(k.includes('fin_entries')||k.includes('fin_receipts'))setTimeout(mst,3000);});}
 InvoiceEngine.autoClear(()=>refreshStats());FolderAgent.auto(()=>refreshStats());
 // Start on the page in the address bar (e.g. index.html#orders), or Home
 show(location.hash.slice(1)||'home');

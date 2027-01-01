@@ -403,6 +403,12 @@ ST.advanceCheck=function(o){o=o||{};const mode=(ST.payInfo(o)||{}).mode;
   r.total=ST.items(o).reduce((s,x)=>s+(parseFloat(x.qty)||0)*ST.price(x),0);if(!r.total&&parseFloat(o.billTotal)>0)r.total=parseFloat(o.billTotal);
   r.adv=parseFloat(o.advanceReceived)||0;r.min=r.total*ST.ADV_MIN/100;r.pct=r.total?Math.round(r.adv*1000/r.total)/10:0;
   r.noPrice=!r.total;r.ok=!r.noPrice&&r.adv>=r.min-0.005;return r;};
+/* 1.48.0: each laser approval has its own ON / OFF switch (Masters → Approvers). Only the login "admin" (Abhishek) may change them. */
+ST.APR=[['advance','Laser approval for ADVANCE parties','Nothing goes past Laser until it is approved',true],['others','Laser approval for all other parties','Credit and other parties',false],
+  ['sure1','Advance not received — 1st question','“Are you sure you want to approve anyway?”',true],['sure2','Advance not received — 2nd question','“Are you REALLY sure? The goods cannot be sold to any other party.”',true],['password','Advance not received — Admin login ID and password','Asked before the approval goes ahead without the advance',true]];
+ST.aprRules=()=>{const v=ST.get('st_laser_rules',{})||{},r={};ST.APR.forEach(a=>{r[a[0]]=typeof v[a[0]]==='boolean'?v[a[0]]:a[3];});return r;};
+ST.aprOwner=()=>{const A=window.SentireAuth;return !A||!A.enabled||!!(A.user&&A.user.login_id==='admin');};
+ST.needLaser=(j,o)=>{if(!j||j.stage!=='Laser'||(j.approvals&&j.approvals.laser))return false;const r=ST.aprRules();return o&&ST.advanceCheck(o).needed?r.advance:r.others;};
 
 (function(){const ST=window.ST;
 /* ═════ LOAD CELL SERIAL NUMBERS (test reports) · WIRES · WARRANTY — 1.4.0 ═════
@@ -505,6 +511,26 @@ ST.cellInfo=function(sn,alloc){sn=String(sn||'').trim();if(!sn)return null;const
   if(ST.isStock(_r.party)&&!o){_r.stock=true;_r.years=null;_r.until='';_r.inWarranty=null;_r.from='';}
   return _r;};
 // The card shown in Masters → Loadcell S/N search, Repairs and Test Reports
+/* 1.48.0: every serial number on a bill or test report opens its card in the same window */
+ST.openSN=function(sn,after){const d=document.createElement('div');d.className='st-ov';d.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:100001;display:flex;align-items:center;justify-content:center;padding:18px';
+  const inf=ST.cellInfo(sn);d.innerHTML='<div style="max-width:760px;width:100%;max-height:90vh;overflow:auto;background:#0f131b;color:#e8ecf4;border-radius:14px;padding:16px;--border:#262d3a;--surface:#141922;--text-dim:#9aa5b8;--mono:monospace">'+ST.cellCard(inf)+'<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button data-m style="padding:9px 14px;border-radius:8px;border:0;background:#2563eb;color:#fff;cursor:pointer">🔁 Change client / bill</button><button data-c style="padding:9px 14px;border-radius:8px;border:1px solid #3a4356;background:transparent;color:#e8ecf4;cursor:pointer">Close</button></div></div>';
+  if(!inf||!inf.found)d.querySelector('[data-m]').remove();
+  d.addEventListener('click',ev=>{ev.stopPropagation();if(ev.target===d||ev.target.closest('[data-c]'))d.remove();else if(ev.target.closest('[data-m]')){d.remove();ST.changeClient([inf.cell.sn],after);}});document.body.appendChild(d);};
+ST.snLink=sn=>'<a href="#" title="Details of this load cell" onclick="event.preventDefault();event.stopPropagation();ST.openSN(\''+ST.esc(sn)+'\',window.renderSales)" style="color:#1d4ed8;text-decoration:underline;cursor:pointer">'+ST.esc(sn)+'</a>';
+/* 1.48.0: a customer name that was saved anywhere (sales bill, receipt, order) is always in Masters → Clients too */
+ST.toMaster=function(list){const ps=ST.get(ST.K.parties,[]),cc=ST.get(ST.K.clients,{}),have={};ps.concat(Object.keys(cc)).forEach(n=>{have[pk(n)]=have[pk(n)]||n;});let ch=0;const skip=n=>window.InvoiceEngine&&InvoiceEngine.skipParty&&InvoiceEngine.skipParty(n);
+  (list||[]).forEach(r=>{const n=String(r.party||'').toUpperCase().replace(/^M\/S\.?\s*/,'').replace(/\s+/g,' ').trim(),k=pk(n);if(!k||ST.isStock(n)||skip(n))return;const nm=have[k]||n;have[k]=nm;
+    if(!ps.some(p=>pk(p)===k)){ps.push(nm);ch++;}
+    const c=cc[nm];if(!c||['gstin','address','pincode','stateCode'].some(f=>r[f]&&!c[f])){cc[nm]=Object.assign({phone:'',email:''},c);['gstin','address','pincode','stateCode'].forEach(f=>{if(r[f]&&!cc[nm][f])cc[nm][f]=r[f];});ch++;}});
+  if(ch){ST.set(ST.K.parties,ps);ST.set(ST.K.clients,cc);}return ch;};
+ST.masterSweep=()=>ST.toMaster(ST.get(ST.K.fin,[]).filter(e=>e.kind==='sale').sort((a,b)=>String(b.date).localeCompare(String(a.date))).concat(ST.get('fin_receipts',[]).map(r=>({party:r.party})),ST.orders().filter(o=>o.status!=='cancelled').map(o=>({party:o.partyName}))));
+/* 1.48.0: the advance typed on the order sheet is a receipt: it shows in Accounts → Receipts by itself (one per order, follows a correction) */
+ST.advanceReceipts=function(){const l=ST.get('fin_receipts',[]),bills=ST.get(ST.K.fin,[]).filter(e=>e.kind==='sale');let ch=0;
+  ST.orders().forEach(o=>{const amt=parseFloat(o.advanceReceived)||0;if(!(amt>0)||o.status==='cancelled')return;const id='adv-'+o.orderNo,b=String(o.billNo||'').split(',')[0].trim()||((bills.find(e=>e.orderNo===o.orderNo)||{}).invoiceNo||''),p=String((bills.find(e=>e.invoiceNo===b)||{}).party||o.partyName||'').toUpperCase(),mode=o.advanceVia==='Cash'?'Cash':'Bank';
+    const r=l.find(x=>x.id===id);if(r){if(r.amount!==amt||r.mode!==mode||r.bill!==b||r.party!==p){Object.assign(r,{amount:amt,mode,bill:b,party:p});ch++;}return;}
+    if(l.some(x=>+x.amount===amt&&((b&&x.bill===b)||String(x.note||'').includes(o.orderNo)||(!x.bill&&x.from!=='advance'&&ST.sameParty(x.party,p)))))return;      // entered by hand already
+    l.push({id,date:String(o.advanceDate||o.date||'').slice(0,10),party:p,mode,amount:amt,bill:b,note:'Advance · order sheet '+o.orderNo,by:'order sheet',at:new Date().toISOString(),from:'advance'});ch++;});
+  if(ch)ST.set('fin_receipts',l);return ch;};
 ST.cellCard=function(x){const E=ST.esc;if(!x)return '';
   if(!x.found)return '<div style="padding:12px 14px;border:1px solid var(--border);border-radius:12px;background:rgba(245,158,11,.07)"><b>Loadcell S/N '+E(x.sn)+'</b> — not found in any test report.'+(x.repairs.length?' Seen in '+x.repairs.length+' repair(s).':'')+'</div>';
   const c=x.cell,o=x.order,dig=!(+c.sens);const row=(l,v)=>v===''||v==null?'':'<div><span style="color:var(--text-dim);font-size:11px;display:block">'+l+'</span><b>'+v+'</b></div>';

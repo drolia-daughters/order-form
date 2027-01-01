@@ -130,7 +130,7 @@
   function tellDeny(k) {                          // a non-admin tried to delete: put the real data back
     A.client.from('kv_store').select('value,version').eq('key', k).single().then(function (r) {
       if (r.data) { writeLocal(k, r.data.value); base[k] = r.data.value; meta.v[k] = r.data.version; meta.h[k] = fp(r.data.value); saveMeta(); }
-      banner('Only the Admin or Sub Admin can delete. Your change was undone.', true); setTimeout(function () { location.reload(); }, 1500);
+      banner('Only the Admin or Sub Admin can delete. Your change was undone.', true); dirty = false; changed([k]);
     });
   }
 
@@ -166,28 +166,49 @@
   }
 
   // ── show new data on screen ────────────────────────────────────
-  var bar = null, waiting = false, lastKey = Date.now();
-  document.addEventListener('keydown', function () { lastKey = Date.now(); }, true);
+  var bar = null, waiting = false;
   function banner(text, bad) {
     if (!bar) { bar = document.createElement('div'); bar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:2147483000;padding:9px 16px;border-radius:8px;font:13px sans-serif;color:#fff;box-shadow:0 4px 20px rgba(0,0,0,.4);'; (document.body || document.documentElement).appendChild(bar); }
     bar.style.background = bad ? '#b91c1c' : '#2563eb'; bar.textContent = text; bar.style.display = 'block';
     clearTimeout(bar._t); bar._t = setTimeout(function () { bar.style.display = 'none'; }, bad ? 6000 : 3500);
   }
+  // 1.48.0 (owner, 1 Jan 2027): new data from others NEVER reloads the page or throws anybody out of his work.
+  // The list on screen is drawn again in its place, silently, and only when the hands are off: no typing, no mouse, no open box, no half-filled form.
+  var lastAct = Date.now(), dirty = false, SEARCH = /srch|search|filt|^q$/i;
+  ['keydown', 'mousedown', 'wheel', 'touchstart', 'touchmove', 'mousemove', 'scroll'].forEach(function (n) { document.addEventListener(n, function (e) { if (e.isTrusted !== false && !drawing) lastAct = Date.now(); }, { capture: true, passive: true }); });
+  function typed(e) { var t = e.target; if (e.isTrusted === false || !t || !/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.type === 'search' || SEARCH.test(t.id || '') || (t.closest && t.closest('.st-pager'))) return; dirty = true; }
+  document.addEventListener('input', typed, true); document.addEventListener('change', typed, true);
+  document.addEventListener('click', function (e) { if (e.target && e.target.closest && e.target.closest('.tab-btn')) dirty = false; }, true);
+  function boxOpen() {                            // a pop-up, bill or dialog is open
+    if (document.querySelector('.st-ov,[class*="modal"].open,[class*="overlay"].open,.ov.open,dialog[open]')) return true;
+    var w = window.innerWidth, h = window.innerHeight, el = w && h && document.elementFromPoint(w / 2, h / 2);
+    for (; el && el !== document.body && el !== document.documentElement; el = el.parentElement) { if (getComputedStyle(el).position === 'fixed') { var r = el.getBoundingClientRect(); if (r.width > w * .6 && r.height > h * .6) return true; } }
+    return false;
+  }
   function busy() {
     var a = document.activeElement, t = a && a.tagName;
-    if (t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT' || (a && a.isContentEditable)) return true;
-    if (document.querySelector('.st-ov,[class*="modal"].open,[class*="overlay"].open,.ov.open,dialog[open]')) return true;
-    return Date.now() - lastKey < 3000;
+    if (document.hasFocus() && (t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT' || (a && a.isContentEditable))) return true;
+    return dirty || Date.now() - lastAct < 4000 || boxOpen();
   }
   function changed(keys) {
     if (!keys || !keys.length) return;
     try { document.dispatchEvent(new CustomEvent('st-sync', { detail: { keys: keys } })); } catch (e) {}
     if (typeof window.sentireRefresh === 'function') { try { window.sentireRefresh(keys); } catch (e) {} return; }
-    softReload();
+    if (waiting) return; waiting = true;
+    (function tick() { if (busy()) { setTimeout(tick, 2000); return; } waiting = false; redraw(); })();
   }
-  function softReload() {
-    if (waiting) return; waiting = true; banner('🔄 New data from another user — updating…');
-    (function tick() { if (busy()) { setTimeout(tick, 2500); return; } location.reload(); })();
+  var drawing = false;
+  function redraw() {                             // draw the open tab again, same tab, same place, same page of the list
+    var v = document.querySelector('.view.active'), fn = window.showV || window.showView; if (!v || !/^v_/.test(v.id) || typeof fn !== 'function') return false;
+    var y = window.scrollY, x = window.scrollX, kept = [], picks = [], f = document.activeElement; drawing = true;
+    [].forEach.call(document.querySelectorAll('.view.active, .view.active *'), function (e) { if (e.scrollTop || e.scrollLeft) kept.push([e, e.scrollTop, e.scrollLeft]); });
+    [].forEach.call(document.querySelectorAll('select[id],input[id]'), function (e) { if (e.type !== 'file') picks.push([e.id, e.value]); });
+    try { fn(v.id.slice(2)); } catch (e) { console.warn('redraw', e); }
+    var back = false; picks.forEach(function (p) { var e = document.getElementById(p[0]); if (e && e.value !== p[1] && p[1]) { if (e.tagName === 'SELECT' && ![].some.call(e.options, function (o) { return o.value === p[1]; })) return; e.value = p[1]; if (SEARCH.test(p[0])) back = true; } });
+    if (back) try { fn(v.id.slice(2)); } catch (e) {}
+    if (document.activeElement !== f && document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    function put() { kept.forEach(function (k) { k[0].scrollTop = k[1]; k[0].scrollLeft = k[2]; }); window.scrollTo(x, y); }
+    put(); requestAnimationFrame(function () { put(); setTimeout(function () { drawing = false; }, 50); }); return true;
   }
 
   // ── Admin-only delete: hide the buttons, and block the functions, for everyone else ──
@@ -209,8 +230,11 @@
   // ── watch the shared storage writes made by the apps ───────────
   Storage.prototype.setItem = function (k, v) {
     nSet.apply(this, arguments);
-    if (this === localStorage && !applying && SHARED.test(String(k))) queue(String(k));
+    if (this === localStorage && !applying && SHARED.test(String(k))) { dirty = false; queue(String(k)); }   // saved: nothing half-filled any more
   };
+
+  // another window of this browser (the Main Page around this app) took the new data in first: draw it here too
+  window.addEventListener('storage', function (e) { if (ready && e.key && e.newValue !== e.oldValue && SHARED.test(e.key)) changed([e.key]); });
 
   // ── start ──────────────────────────────────────────────────────
   var started = false;
@@ -220,8 +244,8 @@
     return checkVersions(true).then(function (ch) {
       ready = true; started = true; flush();
       var key = 'sx_rl_' + page, last = +(sessionStorage.getItem(key) || 0);
-      if (ch.length && Date.now() - last > 15000) { sessionStorage.setItem(key, String(Date.now())); location.reload(); return; }
-      uncover();
+      if (ch.length && cover.parentNode && Date.now() - last > 15000) { sessionStorage.setItem(key, String(Date.now())); location.reload(); return; }
+      uncover(); changed(ch);                     // the page was already in use (slow internet): never reload it
       try { document.dispatchEvent(new CustomEvent('st-ready')); } catch (e) {}   // 1.37.0: online data is in
       // live updates: the database tells us at once; we also look every 15 seconds and when the window comes back
       var go = (function () { var t; return function () { clearTimeout(t); t = setTimeout(function () { checkVersions().then(function (c) { flush(); changed(c); }).catch(function () {}); }, 250); }; })();

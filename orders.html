@@ -367,7 +367,7 @@ function onPartyChange(){const p=document.getElementById('partyName').value;
 
 function onPaymentModeChange(){const m=document.getElementById('paymentMode').value;document.getElementById('creditDaysBox').style.display=m==='Credit'?'block':'none';
   document.getElementById('advanceBox').style.display=(m==='Advance'&&isAdminMe())?'block':'none';
-  const n=document.getElementById('advanceNote');if(n)n.textContent='Laser approval stays blocked until at least '+ST.ADV_MIN+'% of the order value (items qty × price) is received.';}
+  const n=document.getElementById('advanceNote');if(n)n.textContent='Laser approval waits until at least '+ST.ADV_MIN+'% of the order value (items qty × price) is received. The advance saved here also goes to Accounts → Receipts by itself.';}
 
 function onTransporterChange(){const t=document.getElementById('transporterName').value;
   /* 1.13.0: Self = own vehicle: no transporter ID / email / phone / tracking */
@@ -554,7 +554,7 @@ async function submitOrder(e){e.preventDefault();
     items:items,loadcellType:sum.loadcellType,quantity:sum.quantity,capacity:sum.capacity,wire:sum.wire,itemsText:sum.itemsText,
     laserLogo:v('laserLogo'),logoImage:logoBase64,productionRemarks:v('productionRemarks'),transporterName:v('transporterName'),transporterId:v('transporterId'),transporterEmail:v('transporterEmail'),transporterPhone:v('transporterPhone'),
     lrNumber:v('lrNumber'),trackingLink:v('trackingLink'),dod:v('dod'),paymentMode:v('paymentMode'),creditDays:v('creditDays'),warrantyYears:v('warrantyYears'),orderRemarks:v('orderRemarks'),wiringBy:v('wiringBy'),packingBy:v('packingBy'),testingBy:v('testingBy')};
-  if(isAdminMe()){form.advanceReceived=v('advanceReceived');form.advanceVia=v('advanceVia')||'Bank';}
+  if(isAdminMe()){form.advanceReceived=v('advanceReceived');form.advanceVia=v('advanceVia')||'Bank';const was=editingIndex>=0?(gdb()[editingIndex]||{}):{};if(parseFloat(form.advanceReceived)>0&&String(was.advanceReceived||'')!==String(form.advanceReceived))form.advanceDate=ST.today();}
   // Learn parties / transporters / client details
   if(form.partyName){const l=g(PK);if(!l.includes(form.partyName)){l.push(form.partyName);s(PK,l);popDD('partyName',PK);}}
   if(form.transporterName){const l=g(TK);if(!l.includes(form.transporterName)){l.push(form.transporterName);s(TK,l);popDD('transporterName',TK);}}
